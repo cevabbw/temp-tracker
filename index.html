@@ -1,0 +1,2586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CEVA MAST — Temp Time Off Tracker</title>
+
+<!-- Firebase v9 compat (same project: ceva-attendance) -->
+<script src="https://cdn.jsdelivr.net/npm/firebase@9.23.0/app/dist/index.compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@9.23.0/auth/dist/index.compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@9.23.0/firestore/dist/index.compat.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+/* ── DESIGN TOKENS ── */
+:root {
+  --navy: #0A1628;
+  --navy-mid: #132240;
+  --navy-light: #1E3A5F;
+  --steel: #2A5298;
+  --ice: #E8F0FE;
+  --white: #FFFFFF;
+  --gray-100: #F5F7FA;
+  --gray-200: #E4E8EF;
+  --gray-500: #8A94A6;
+  --gray-700: #4A5568;
+  --green: #1A7A4A;
+  --green-bg: #E6F4EC;
+  --yellow: #B45309;
+  --yellow-bg: #FEF3C7;
+  --orange: #C2410C;
+  --orange-bg: #FEE8DC;
+  --red: #991B1B;
+  --red-bg: #FEE2E2;
+  --ceva-blue: #0057A8;
+  --ceva-red: #C8102E;
+  /* BBW gingham accent */
+  --bbw-pink: #F5A0A0;
+  --bbw-stripe: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 4px,
+    rgba(197,16,46,0.06) 4px,
+    rgba(197,16,46,0.06) 8px
+  );
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'IBM Plex Sans', sans-serif;
+  background: var(--gray-100);
+  color: var(--navy);
+  min-height: 100vh;
+}
+
+/* ═══════════════════════════════════════════
+   LOGIN
+═══════════════════════════════════════════ */
+#login-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--navy);
+  background-image: var(--bbw-stripe);
+}
+
+.login-box {
+  background: white;
+  border-radius: 4px;
+  padding: 48px 40px;
+  width: 400px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+}
+
+.login-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.login-logo .ceva-mark {
+  width: 44px;
+  height: 44px;
+  background: var(--ceva-blue);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.login-logo .title-block h1 { font-size: 15px; font-weight: 600; color: var(--navy); line-height: 1.2; }
+.login-logo .title-block p  { font-size: 11px; color: var(--gray-500); margin-top: 2px; }
+
+.login-box h2        { font-size: 18px; font-weight: 500; margin-bottom: 6px; }
+.login-box .subtitle { font-size: 13px; color: var(--gray-500); margin-bottom: 28px; }
+
+.form-group { margin-bottom: 16px; }
+
+.form-group label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--gray-700);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.form-group input, .form-group select, .form-group textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--navy);
+  background: white;
+  transition: border-color 0.15s;
+}
+
+.form-group textarea {
+  resize: vertical;
+  min-height: 72px;
+  line-height: 1.5;
+}
+
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+  outline: none;
+  border-color: var(--ceva-blue);
+}
+
+.btn-primary {
+  width: 100%;
+  padding: 11px;
+  background: var(--ceva-blue);
+  color: white;
+  border: none;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: background 0.15s;
+}
+
+.btn-primary:hover { background: #004a8f; }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-secondary {
+  padding: 8px 16px;
+  background: var(--gray-100);
+  color: var(--navy);
+  border: 1px solid var(--gray-200);
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-secondary:hover { background: var(--gray-200); }
+
+.btn-danger {
+  padding: 8px 16px;
+  background: white;
+  color: var(--ceva-red);
+  border: 1px solid var(--ceva-red);
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-danger:hover { background: var(--red-bg); }
+
+.login-error  { color: var(--ceva-red); font-size: 13px; margin-top: 10px; display: none; }
+.login-link   { color: var(--ceva-blue); font-size: 13px; margin-top: 14px; text-align: center; cursor: pointer; }
+.login-link:hover { text-decoration: underline; }
+
+/* Request Account panel (inside login box) */
+#req-panel { display: none; }
+#sign-panel { display: block; }
+
+/* ═══════════════════════════════════════════
+   APP SHELL
+═══════════════════════════════════════════ */
+#app { display: none; min-height: 100vh; }
+
+.topbar {
+  background: var(--navy);
+  padding: 0 24px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.topbar-left  { display: flex; align-items: center; gap: 16px; }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+
+.topbar-brand { display: flex; align-items: center; gap: 10px; }
+
+.topbar-brand .mark {
+  width: 30px; height: 30px;
+  background: var(--ceva-blue);
+  border-radius: 3px;
+  display: flex; align-items: center; justify-content: center;
+  color: white; font-size: 10px; font-weight: 600; text-align: center; line-height: 1.2;
+}
+
+.topbar-brand span { color: white; font-size: 14px; font-weight: 500; letter-spacing: 0.3px; }
+.topbar-brand .sub { color: var(--gray-500); font-size: 12px; font-weight: 400; margin-left: 2px; }
+
+/* Tabs */
+.tab-nav { display: flex; gap: 2px; }
+
+.tab-btn {
+  padding: 6px 16px;
+  background: none;
+  border: none;
+  color: var(--gray-500);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: 3px;
+  transition: all 0.15s;
+  position: relative;
+}
+
+.tab-btn:hover { background: rgba(255,255,255,0.08); color: white; }
+.tab-btn.active { background: rgba(255,255,255,0.12); color: white; }
+
+.tab-btn .badge {
+  display: inline-block;
+  background: var(--ceva-red);
+  color: white;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 8px;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+.user-chip { display: flex; align-items: center; gap: 8px; color: var(--gray-500); font-size: 13px; }
+
+.user-avatar {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  background: var(--navy-light);
+  color: white; font-size: 11px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.btn-logout {
+  background: none;
+  border: 1px solid var(--navy-light);
+  color: var(--gray-500);
+  padding: 5px 12px;
+  border-radius: 3px;
+  font-size: 12px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+
+.btn-logout:hover { border-color: var(--gray-500); color: white; }
+
+/* ═══════════════════════════════════════════
+   MAIN LAYOUT
+═══════════════════════════════════════════ */
+.main-container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+/* Tab panels */
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ═══════════════════════════════════════════
+   CONTROLS BAR
+═══════════════════════════════════════════ */
+.controls-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.controls-bar select, .controls-bar input[type="text"] {
+  padding: 8px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--navy);
+  background: white;
+}
+
+.controls-bar input[type="text"] { width: 220px; }
+
+.controls-bar select:focus, .controls-bar input:focus {
+  outline: none;
+  border-color: var(--ceva-blue);
+}
+
+.btn-refresh {
+  padding: 8px 16px;
+  background: var(--ceva-blue);
+  color: white;
+  border: none;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+  margin-left: auto;
+}
+
+.btn-refresh:hover { background: #004a8f; }
+
+/* ═══════════════════════════════════════════
+   STAT TILES (clickable filter)
+═══════════════════════════════════════════ */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.stat-tile {
+  background: white;
+  border-radius: 4px;
+  padding: 16px 20px;
+  border-left: 3px solid var(--gray-200);
+  cursor: pointer;
+  transition: box-shadow 0.15s, transform 0.1s;
+  user-select: none;
+}
+
+.stat-tile:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.1); transform: translateY(-1px); }
+.stat-tile.active-filter { box-shadow: 0 0 0 2px var(--ceva-blue); }
+
+.stat-tile.blue   { border-left-color: var(--ceva-blue); }
+.stat-tile.green  { border-left-color: var(--green); }
+.stat-tile.yellow { border-left-color: var(--yellow); }
+.stat-tile.orange { border-left-color: var(--orange); }
+.stat-tile.red    { border-left-color: var(--ceva-red); }
+
+.stat-label { font-size: 11px; font-weight: 500; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.stat-value { font-family: 'IBM Plex Mono', monospace; font-size: 28px; font-weight: 500; color: var(--navy); line-height: 1; }
+.stat-sub   { font-size: 11px; color: var(--gray-500); margin-top: 4px; }
+
+/* ═══════════════════════════════════════════
+   EMPLOYEE SELECTOR
+═══════════════════════════════════════════ */
+.selector-card {
+  background: white;
+  border-radius: 4px;
+  padding: 20px 24px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.selector-label { font-size: 13px; font-weight: 600; color: var(--navy); white-space: nowrap; }
+
+#emp-select, #pts-emp-select {
+  flex: 1;
+  min-width: 260px;
+  padding: 10px 14px;
+  border: 2px solid var(--gray-200);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--navy);
+  background: white;
+  cursor: pointer;
+  transition: border-color 0.15s;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238A94A6' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 36px;
+}
+
+#emp-select:focus, #pts-emp-select:focus { outline: none; border-color: var(--ceva-blue); }
+
+.emp-count-chip {
+  background: var(--gray-100);
+  color: var(--gray-500);
+  font-size: 12px;
+  font-family: 'IBM Plex Mono', monospace;
+  padding: 4px 10px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+/* ═══════════════════════════════════════════
+   DETAIL PANEL
+═══════════════════════════════════════════ */
+.detail-panel { background: white; border-radius: 4px; overflow: hidden; }
+
+.detail-empty { padding: 60px 24px; text-align: center; color: var(--gray-500); font-size: 14px; }
+.detail-empty .hint { font-size: 12px; margin-top: 8px; opacity: 0.7; }
+
+.detail-topbar {
+  background: var(--navy);
+  padding: 20px 24px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.detail-topbar .emp-info h2 { color: white; font-size: 20px; font-weight: 500; }
+.detail-topbar .emp-info p  { color: var(--gray-500); font-size: 13px; margin-top: 4px; }
+
+.detail-topbar-actions { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+
+.detail-body { padding: 24px; }
+
+/* ═══════════════════════════════════════════
+   ATO SECTION
+═══════════════════════════════════════════ */
+.ato-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.ato-stat {
+  background: var(--gray-100);
+  border-radius: 3px;
+  padding: 14px 16px;
+  text-align: center;
+}
+
+.ato-stat .label { font-size: 11px; color: var(--gray-500); font-weight: 500; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px; }
+.ato-stat .value { font-family: 'IBM Plex Mono', monospace; font-size: 22px; font-weight: 500; color: var(--navy); }
+.ato-stat .sub   { font-size: 11px; color: var(--gray-500); margin-top: 3px; }
+
+/* ATO balance bar */
+.ato-bar-wrap { margin-bottom: 24px; }
+
+.ato-bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--gray-500);
+  margin-bottom: 6px;
+}
+
+.ato-bar-track {
+  height: 10px;
+  background: var(--gray-200);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.ato-bar-fill {
+  height: 100%;
+  border-radius: 5px;
+  transition: width 0.4s ease;
+  background: var(--green);
+}
+
+.ato-bar-fill.warn   { background: var(--yellow); }
+.ato-bar-fill.danger { background: var(--ceva-red); }
+.ato-bar-fill.over   { background: #3B0A0A; }
+
+/* ATO entries table */
+.section-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-500);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+}
+
+.ato-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+
+.ato-table thead th {
+  padding: 8px 12px;
+  text-align: left;
+  background: var(--gray-100);
+  color: var(--gray-700);
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.ato-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--gray-100);
+  vertical-align: middle;
+}
+
+.ato-table tr:last-child td { border-bottom: none; }
+.ato-table tbody tr:hover { background: var(--gray-100); }
+
+.btn-remove-ato {
+  padding: 3px 10px;
+  background: none;
+  border: 1px solid var(--gray-200);
+  border-radius: 3px;
+  color: var(--gray-500);
+  font-size: 12px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+
+.btn-remove-ato:hover { border-color: var(--ceva-red); color: var(--ceva-red); }
+
+/* Add ATO inline form */
+.add-ato-row {
+  background: var(--ice);
+  border-radius: 4px;
+  padding: 16px 20px;
+  margin-bottom: 24px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.add-ato-row .form-group { margin-bottom: 0; flex: 1; min-width: 140px; }
+.add-ato-row .form-group label { color: var(--steel); }
+
+.btn-add-ato {
+  padding: 10px 20px;
+  background: var(--ceva-blue);
+  color: white;
+  border: none;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+  align-self: flex-end;
+}
+
+.btn-add-ato:hover { background: #004a8f; }
+
+.empty-state { text-align: center; padding: 32px; color: var(--gray-500); font-size: 13px; }
+
+/* ═══════════════════════════════════════════
+   POINTS SECTION (same as attendance tracker)
+═══════════════════════════════════════════ */
+.pts-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pts-green  { background: var(--green-bg);  color: var(--green); }
+.pts-yellow { background: var(--yellow-bg); color: var(--yellow); }
+.pts-orange { background: var(--orange-bg); color: var(--orange); }
+.pts-red    { background: var(--red-bg);    color: var(--red); }
+
+.status-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.status-active   { background: var(--green-bg);  color: var(--green); }
+.status-inactive { background: var(--gray-200);  color: var(--gray-700); }
+.status-term     { background: var(--red-bg);    color: var(--red); }
+
+.discipline-banner {
+  padding: 14px 18px;
+  border-radius: 3px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.discipline-banner .level-text { font-size: 14px; font-weight: 500; }
+.discipline-banner .level-sub  { font-size: 12px; margin-top: 2px; opacity: 0.8; }
+.discipline-banner.ok          { background: var(--green-bg);  color: var(--green); }
+.discipline-banner.verbal      { background: var(--yellow-bg); color: var(--yellow); }
+.discipline-banner.written     { background: var(--orange-bg); color: var(--orange); }
+.discipline-banner.final       { background: var(--red-bg);   color: var(--red); }
+.discipline-banner.termination { background: #3B0A0A;          color: #FCA5A5; }
+
+.pts-detail-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.pts-detail-stat {
+  background: var(--gray-100);
+  border-radius: 3px;
+  padding: 14px 16px;
+  text-align: center;
+}
+
+.pts-detail-stat .label { font-size: 11px; color: var(--gray-500); font-weight: 500; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px; }
+.pts-detail-stat .value { font-family: 'IBM Plex Mono', monospace; font-size: 22px; font-weight: 500; color: var(--navy); }
+
+.incidents-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 24px;
+  font-size: 13px;
+}
+
+.incidents-table thead th {
+  padding: 8px 12px;
+  text-align: left;
+  background: var(--gray-100);
+  color: var(--gray-700);
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.incidents-table td { padding: 9px 12px; border-bottom: 1px solid var(--gray-100); vertical-align: middle; }
+.incidents-table tr:last-child td { border-bottom: none; }
+.incidents-table tbody tr:hover { background: var(--gray-100); }
+
+.incident-code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: var(--gray-100);
+  color: var(--navy);
+}
+
+.incident-code.points { background: var(--red-bg); color: var(--red); }
+
+.monthly-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.month-block {
+  background: var(--gray-100);
+  border-radius: 3px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.month-block .mo    { font-size: 12px; color: var(--gray-700); }
+.month-block .mo-pts { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 500; }
+.month-block.perfect { background: var(--green-bg); }
+.month-block.perfect .mo, .month-block.perfect .mo-pts { color: var(--green); }
+
+/* Add Incident inline form */
+.add-incident-row {
+  background: var(--ice);
+  border-radius: 4px;
+  padding: 16px 20px;
+  margin-bottom: 24px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.add-incident-row .form-group { margin-bottom: 0; flex: 1; min-width: 140px; }
+.add-incident-row .form-group label { color: var(--steel); }
+
+.btn-add-incident {
+  padding: 10px 20px;
+  background: var(--ceva-blue);
+  color: white;
+  border: none;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+  align-self: flex-end;
+}
+
+.btn-add-incident:hover { background: #004a8f; }
+
+.btn-remove-incident {
+  padding: 3px 10px;
+  background: none;
+  border: 1px solid var(--gray-200);
+  border-radius: 3px;
+  color: var(--gray-500);
+  font-size: 12px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+
+.btn-remove-incident:hover { border-color: var(--ceva-red); color: var(--ceva-red); }
+
+.btn-print-pts {
+  padding: 8px 16px;
+  background: var(--navy);
+  color: white;
+  border: none;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-print-pts:hover { background: var(--navy-light); }
+
+/* ═══════════════════════════════════════════
+   EMPLOYEE LIST (Active / Inactive tabs)
+═══════════════════════════════════════════ */
+.emp-list { display: flex; flex-direction: column; gap: 8px; }
+
+.emp-row {
+  background: white;
+  border-radius: 4px;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  cursor: pointer;
+  transition: box-shadow 0.15s;
+  border: 1px solid transparent;
+}
+
+.emp-row:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.08); border-color: var(--gray-200); }
+
+.emp-row-name { font-size: 15px; font-weight: 500; flex: 1; }
+.emp-row-hire { font-size: 12px; color: var(--gray-500); white-space: nowrap; }
+.emp-row-ato  { font-size: 13px; font-family: 'IBM Plex Mono', monospace; min-width: 80px; text-align: right; }
+.emp-row-pts  { min-width: 70px; text-align: right; }
+
+/* ═══════════════════════════════════════════
+   EMPLOYEE POP-OUT MODAL
+═══════════════════════════════════════════ */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10,22,40,0.75);
+  z-index: 200;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modal-overlay.open { display: flex; }
+
+.modal-box {
+  background: white;
+  border-radius: 6px;
+  width: 100%;
+  max-width: 760px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+
+.modal-topbar {
+  background: var(--navy);
+  padding: 20px 24px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  border-radius: 6px 6px 0 0;
+}
+
+.modal-topbar .emp-info h2 { color: white; font-size: 20px; font-weight: 500; }
+.modal-topbar .emp-info p  { color: var(--gray-500); font-size: 13px; margin-top: 4px; }
+
+.modal-close {
+  background: none;
+  border: none;
+  color: var(--gray-500);
+  font-size: 20px;
+  cursor: pointer;
+  padding: 4px 8px;
+  line-height: 1;
+  border-radius: 3px;
+  transition: all 0.15s;
+}
+
+.modal-close:hover { background: rgba(255,255,255,0.1); color: white; }
+
+.modal-body { padding: 24px; }
+
+/* Modal internal tabs */
+.modal-tabs { display: flex; gap: 2px; margin-bottom: 20px; border-bottom: 1px solid var(--gray-200); }
+
+.modal-tab {
+  padding: 8px 16px;
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--gray-500);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: all 0.15s;
+}
+
+.modal-tab:hover { color: var(--navy); }
+.modal-tab.active { color: var(--ceva-blue); border-bottom-color: var(--ceva-blue); }
+
+.modal-tab-panel { display: none; }
+.modal-tab-panel.active { display: block; }
+
+/* ═══════════════════════════════════════════
+   ADD / EDIT EMPLOYEE MODAL
+═══════════════════════════════════════════ */
+.add-emp-modal-box {
+  background: white;
+  border-radius: 6px;
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+
+.add-emp-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--gray-200);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.add-emp-header h3 { font-size: 16px; font-weight: 600; }
+.add-emp-body { padding: 24px; }
+.add-emp-footer { padding: 16px 24px; border-top: 1px solid var(--gray-200); display: flex; gap: 10px; justify-content: flex-end; }
+
+/* Inactive reason modal */
+.inactive-reason-box {
+  background: white;
+  border-radius: 6px;
+  width: 100%;
+  max-width: 400px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+
+.inactive-reason-header { padding: 20px 24px; border-bottom: 1px solid var(--gray-200); }
+.inactive-reason-header h3 { font-size: 16px; font-weight: 600; color: var(--navy); }
+.inactive-reason-body { padding: 24px; }
+.inactive-reason-footer { padding: 16px 24px; border-top: 1px solid var(--gray-200); display: flex; gap: 10px; justify-content: flex-end; }
+
+/* ═══════════════════════════════════════════
+   USERS TAB
+═══════════════════════════════════════════ */
+.users-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.users-table thead th {
+  padding: 8px 12px;
+  text-align: left;
+  background: var(--gray-100);
+  color: var(--gray-700);
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.users-table td { padding: 10px 12px; border-bottom: 1px solid var(--gray-100); vertical-align: middle; }
+.users-table tr:last-child td { border-bottom: none; }
+
+.role-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.role-admin    { background: #EDE9FE; color: #5B21B6; }
+.role-edit     { background: var(--ice); color: var(--steel); }
+.role-view     { background: var(--gray-100); color: var(--gray-700); }
+.role-pending  { background: var(--yellow-bg); color: var(--yellow); }
+
+.pending-banner {
+  background: var(--yellow-bg);
+  border: 1px solid var(--yellow);
+  border-radius: 4px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  font-size: 13px;
+  color: var(--yellow);
+  font-weight: 500;
+}
+
+/* ═══════════════════════════════════════════
+   UNDO TOAST
+═══════════════════════════════════════════ */
+.undo-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: var(--navy);
+  color: white;
+  padding: 12px 20px;
+  border-radius: 4px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  z-index: 999;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  transition: transform 0.3s ease;
+  white-space: nowrap;
+}
+
+.undo-toast.show { transform: translateX(-50%) translateY(0); }
+
+.undo-btn {
+  background: white;
+  color: var(--navy);
+  border: none;
+  padding: 4px 12px;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ═══════════════════════════════════════════
+   LOADING OVERLAY
+═══════════════════════════════════════════ */
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10,22,40,0.85);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  color: white;
+  gap: 16px;
+}
+
+.spinner {
+  width: 36px; height: 36px;
+  border: 3px solid rgba(255,255,255,0.2);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: 14px; color: rgba(255,255,255,0.7); }
+
+/* ═══════════════════════════════════════════
+   PRINT
+═══════════════════════════════════════════ */
+#print-area { display: none; }
+
+@media print {
+  body > * { display: none !important; }
+  #print-area {
+    display: block !important;
+    font-family: Arial, sans-serif;
+    font-size: 11pt;
+    color: black;
+    margin: 0;
+    padding: 24pt;
+  }
+
+  .print-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 2pt solid black;
+    padding-bottom: 12pt;
+    margin-bottom: 20pt;
+  }
+
+  .print-header .co-name { font-size: 16pt; font-weight: bold; }
+  .print-header .doc-title { font-size: 14pt; font-weight: bold; text-align: right; }
+
+  .print-section { margin-bottom: 14pt; }
+  .print-section-label {
+    font-size: 9pt; font-weight: bold; text-transform: uppercase;
+    letter-spacing: 0.5pt; border-bottom: 0.5pt solid #ccc;
+    padding-bottom: 3pt; margin-bottom: 8pt;
+  }
+
+  .print-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12pt;
+    margin-bottom: 10pt;
+  }
+
+  .print-field label { display: block; font-size: 8pt; font-weight: bold; text-transform: uppercase; margin-bottom: 2pt; }
+  .print-field .value { border-bottom: 0.5pt solid black; min-height: 16pt; font-size: 11pt; padding-bottom: 2pt; }
+
+  .print-table { width: 100%; border-collapse: collapse; margin-top: 8pt; font-size: 10pt; }
+  .print-table th { background: #eee; padding: 4pt 8pt; text-align: left; font-weight: bold; border: 0.5pt solid #ccc; }
+  .print-table td { padding: 4pt 8pt; border: 0.5pt solid #ccc; }
+
+  .print-sig-row { display: grid; grid-template-columns: 2fr 1fr; gap: 20pt; margin-top: 10pt; }
+  .print-sig-line { border-bottom: 0.5pt solid black; min-height: 24pt; margin-bottom: 4pt; }
+  .print-sig-label { font-size: 8pt; }
+}
+
+/* ═══════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════ */
+@media (max-width: 900px) {
+  .stats-row { grid-template-columns: repeat(3, 1fr); }
+  .ato-summary, .pts-detail-stats { grid-template-columns: repeat(2, 1fr); }
+  .monthly-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (max-width: 600px) {
+  .stats-row { grid-template-columns: repeat(2, 1fr); }
+  .controls-bar { flex-direction: column; align-items: stretch; }
+  .controls-bar input[type="text"] { width: 100%; }
+  .add-ato-row, .add-incident-row { flex-direction: column; }
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loading-overlay" style="display:none">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loading-text">Loading…</div>
+</div>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="ceva-mark">CEVA<br>TEMP</div>
+      <div class="title-block">
+        <h1>Temp Time Off Tracker</h1>
+        <p>MAST · 16800639</p>
+      </div>
+    </div>
+
+    <!-- Sign-in panel -->
+    <div id="sign-panel">
+      <h2>Sign in</h2>
+      <p class="subtitle">Access restricted to authorized supervisors.</p>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="your@email.com" autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="login-pass" placeholder="Password">
+      </div>
+      <button class="btn-primary" onclick="doLogin()">Sign in</button>
+      <div class="login-error" id="login-error">Incorrect email or password.</div>
+      <div class="login-link" onclick="showPanel('req')">Don't have an account? Request access →</div>
+    </div>
+
+    <!-- Request Account panel -->
+    <div id="req-panel">
+      <h2>Request Access</h2>
+      <p class="subtitle">Your request will be reviewed by an admin.</p>
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="req-name" placeholder="First Last">
+      </div>
+      <div class="form-group">
+        <label>Work Email</label>
+        <input type="email" id="req-email" placeholder="your@cevalogistics.com">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="req-pass" placeholder="Choose a password (8+ chars)">
+      </div>
+      <div class="form-group">
+        <label>Role Requested</label>
+        <select id="req-role">
+          <option value="view">View only</option>
+          <option value="edit">Edit (add/update records)</option>
+        </select>
+      </div>
+      <button class="btn-primary" onclick="doRequestAccount()">Submit Request</button>
+      <div class="login-error" id="req-error"></div>
+      <div class="login-link" onclick="showPanel('sign')">← Back to sign in</div>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-brand">
+        <div class="mark">CT</div>
+        <span>Temp Time Off <span class="sub">· MAST</span></span>
+      </div>
+      <div class="tab-nav">
+        <button class="tab-btn active" onclick="switchMainTab('active')">Active</button>
+        <button class="tab-btn" onclick="switchMainTab('inactive')">Inactive</button>
+        <button class="tab-btn" id="users-tab-btn" onclick="switchMainTab('users')" style="display:none">
+          Users <span class="badge" id="pending-badge" style="display:none">0</span>
+        </button>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="user-chip">
+        <div class="user-avatar" id="user-avatar">?</div>
+        <span id="user-display">Loading…</span>
+      </div>
+      <button class="btn-logout" onclick="doLogout()">Sign out</button>
+    </div>
+  </div>
+
+  <div class="main-container">
+
+    <!-- ── ACTIVE TAB ── -->
+    <div class="tab-panel active" id="panel-active">
+      <div class="controls-bar">
+        <input type="text" id="search-active" placeholder="Search employee…" oninput="renderActive()">
+        <select id="filter-ato" onchange="renderActive()">
+          <option value="">All ATO balance</option>
+          <option value="ok">Has balance</option>
+          <option value="none">Exhausted</option>
+          <option value="over">Over balance</option>
+        </select>
+        <select id="filter-pts" onchange="renderActive()">
+          <option value="">All point levels</option>
+          <option value="ok">Clean (0–3.5)</option>
+          <option value="verbal">Verbal (4–6.5)</option>
+          <option value="written">Written (7–9.5)</option>
+          <option value="final">Final/Term (10+)</option>
+        </select>
+        <button class="btn-refresh" onclick="loadAll()">↻ Refresh</button>
+        <button class="btn-secondary" id="add-emp-btn" onclick="openAddEmployee()" style="display:none">+ Add Employee</button>
+      </div>
+
+      <!-- Stat tiles -->
+      <div class="stats-row">
+        <div class="stat-tile blue" onclick="clearTileFilter()" id="tile-total">
+          <div class="stat-label">Active Temps</div>
+          <div class="stat-value" id="stat-total">—</div>
+          <div class="stat-sub">Total headcount</div>
+        </div>
+        <div class="stat-tile green" onclick="tileFilter('ato','ok')" id="tile-ato-ok">
+          <div class="stat-label">ATO Available</div>
+          <div class="stat-value" id="stat-ato-ok">—</div>
+          <div class="stat-sub">Have days remaining</div>
+        </div>
+        <div class="stat-tile orange" onclick="tileFilter('ato','over')" id="tile-ato-over">
+          <div class="stat-label">ATO Exceeded</div>
+          <div class="stat-value" id="stat-ato-over">—</div>
+          <div class="stat-sub">Used more than allowed</div>
+        </div>
+        <div class="stat-tile yellow" onclick="tileFilter('pts','verbal')" id="tile-verbal">
+          <div class="stat-label">Verbal Warning</div>
+          <div class="stat-value" id="stat-verbal">—</div>
+          <div class="stat-sub">4 – 6.5 pts</div>
+        </div>
+        <div class="stat-tile red" onclick="tileFilter('pts','final')" id="tile-final">
+          <div class="stat-label">Final / Term</div>
+          <div class="stat-value" id="stat-final">—</div>
+          <div class="stat-sub">10+ pts</div>
+        </div>
+      </div>
+
+      <!-- Employee list -->
+      <div class="emp-list" id="list-active">
+        <div class="detail-empty"><div>Loading employees…</div></div>
+      </div>
+    </div>
+
+    <!-- ── INACTIVE TAB ── -->
+    <div class="tab-panel" id="panel-inactive">
+      <div class="controls-bar">
+        <input type="text" id="search-inactive" placeholder="Search inactive employee…" oninput="renderInactive()">
+        <button class="btn-refresh" onclick="loadAll()">↻ Refresh</button>
+      </div>
+      <div class="emp-list" id="list-inactive">
+        <div class="detail-empty"><div>No inactive employees.</div></div>
+      </div>
+    </div>
+
+    <!-- ── USERS TAB (admin only) ── -->
+    <div class="tab-panel" id="panel-users">
+      <div id="pending-banner" class="pending-banner" style="display:none">
+        ⚠ There are pending account requests waiting for your approval.
+      </div>
+      <table class="users-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="users-tbody"></tbody>
+      </table>
+    </div>
+
+  </div><!-- /main-container -->
+</div><!-- /app -->
+
+<!-- EMPLOYEE POP-OUT MODAL -->
+<div class="modal-overlay" id="emp-modal">
+  <div class="modal-box">
+    <div class="modal-topbar">
+      <div class="emp-info">
+        <h2 id="modal-name">—</h2>
+        <p id="modal-meta">—</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span id="modal-status-badge"></span>
+        <button class="btn-secondary" id="modal-toggle-status-btn" onclick="toggleEmpStatus()" style="display:none;font-size:12px;padding:6px 12px;"></button>
+        <button class="modal-close" onclick="closeEmpModal()">✕</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="modal-tabs">
+        <button class="modal-tab active" onclick="switchModalTab('ato')">Time Off (ATO)</button>
+        <button class="modal-tab" onclick="switchModalTab('pts')">Attendance Points</button>
+      </div>
+
+      <!-- ATO modal panel -->
+      <div class="modal-tab-panel active" id="modal-panel-ato">
+        <!-- ATO stats -->
+        <div class="ato-summary" id="modal-ato-summary"></div>
+
+        <!-- Balance bar -->
+        <div class="ato-bar-wrap" id="modal-ato-bar-wrap">
+          <div class="ato-bar-label">
+            <span>ATO Used</span>
+            <span id="modal-ato-bar-label-right">0 / 0 days</span>
+          </div>
+          <div class="ato-bar-track">
+            <div class="ato-bar-fill" id="modal-ato-bar-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Add ATO form (edit/admin only) -->
+        <div class="add-ato-row" id="modal-add-ato-row" style="display:none">
+          <div class="form-group">
+            <label>Date</label>
+            <input type="date" id="ato-date-input">
+          </div>
+          <div class="form-group">
+            <label>Days</label>
+            <select id="ato-days-input">
+              <option value="0.5">0.5 day</option>
+              <option value="1" selected>1 day</option>
+              <option value="1.5">1.5 days</option>
+              <option value="2">2 days</option>
+              <option value="2.5">2.5 days</option>
+              <option value="3">3 days</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Note (optional)</label>
+            <input type="text" id="ato-note-input" placeholder="e.g. pre-approved, medical">
+          </div>
+          <button class="btn-add-ato" onclick="addAtoEntry()">+ Log ATO</button>
+        </div>
+
+        <!-- ATO entries table -->
+        <div class="section-label">ATO Log</div>
+        <table class="ato-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Days</th>
+              <th>Logged by</th>
+              <th>Note</th>
+              <th id="ato-remove-col" style="display:none"></th>
+            </tr>
+          </thead>
+          <tbody id="modal-ato-tbody"></tbody>
+        </table>
+        <div id="modal-ato-empty" class="empty-state" style="display:none">No ATO entries recorded yet.</div>
+      </div>
+
+      <!-- Points modal panel -->
+      <div class="modal-tab-panel" id="modal-panel-pts">
+        <!-- Points stats -->
+        <div class="pts-detail-stats" id="modal-pts-stats"></div>
+
+        <!-- Discipline banner -->
+        <div class="discipline-banner" id="modal-pts-banner">
+          <div>
+            <div class="level-text" id="modal-banner-text">—</div>
+            <div class="level-sub"  id="modal-banner-sub">—</div>
+          </div>
+          <button class="btn-print-pts" id="modal-print-btn" onclick="printWriteUp()" style="display:none">Print write-up</button>
+        </div>
+
+        <!-- Add Incident form (edit/admin only) -->
+        <div class="add-incident-row" id="modal-add-incident-row" style="display:none">
+          <div class="form-group">
+            <label>Date</label>
+            <input type="date" id="inc-date-input">
+          </div>
+          <div class="form-group">
+            <label>Code</label>
+            <select id="inc-code-input">
+              <option value="CO (2-Pts)">CO — 2 pts (Call-out)</option>
+              <option value="NCNS (6-Pts)">NCNS — 6 pts (No call/no show)</option>
+              <option value="EO (1-Pt)">EO — 1 pt (Early out)</option>
+              <option value="EO (0.5-Pt)">EO — 0.5 pt</option>
+              <option value="TDY (1-Pt)">TDY — 1 pt (Tardy)</option>
+              <option value="TDY (0.5-Pt)">TDY — 0.5 pt</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Note (optional)</label>
+            <input type="text" id="inc-note-input" placeholder="e.g. called out, no doctor's note">
+          </div>
+          <button class="btn-add-incident" onclick="addIncident()">+ Add Incident</button>
+        </div>
+
+        <!-- Incidents table -->
+        <div class="section-label">Incidents (rolling 12 months)</div>
+        <table class="incidents-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Code</th>
+              <th>Points</th>
+              <th>Note</th>
+              <th id="inc-remove-col" style="display:none"></th>
+            </tr>
+          </thead>
+          <tbody id="modal-inc-tbody"></tbody>
+        </table>
+        <div id="modal-inc-empty" class="empty-state" style="display:none">No incidents in the rolling 12-month window.</div>
+
+        <!-- Monthly breakdown -->
+        <div class="section-label" style="margin-top:24px">Monthly breakdown</div>
+        <div class="monthly-grid" id="modal-monthly-grid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD / EDIT EMPLOYEE MODAL -->
+<div class="modal-overlay" id="add-emp-modal">
+  <div class="add-emp-modal-box">
+    <div class="add-emp-header">
+      <h3 id="add-emp-title">Add Employee</h3>
+      <button class="modal-close" onclick="closeAddEmployee()" style="color:var(--gray-700)">✕</button>
+    </div>
+    <div class="add-emp-body">
+      <div class="form-group">
+        <label>Full Name *</label>
+        <input type="text" id="new-emp-name" placeholder="First Last">
+      </div>
+      <div class="form-group">
+        <label>Hire Date *</label>
+        <input type="date" id="new-emp-hire">
+      </div>
+      <div class="form-group">
+        <label>Agency</label>
+        <input type="text" id="new-emp-agency" placeholder="e.g. Manpower, Staffmark">
+      </div>
+    </div>
+    <div class="add-emp-footer">
+      <button class="btn-secondary" onclick="closeAddEmployee()">Cancel</button>
+      <button class="btn-primary" style="width:auto;margin-top:0" onclick="saveNewEmployee()">Save Employee</button>
+    </div>
+  </div>
+</div>
+
+<!-- INACTIVE REASON MODAL -->
+<div class="modal-overlay" id="inactive-reason-modal">
+  <div class="inactive-reason-box">
+    <div class="inactive-reason-header">
+      <h3>Reason for Inactivating</h3>
+    </div>
+    <div class="inactive-reason-body">
+      <div class="form-group">
+        <label>Reason *</label>
+        <select id="inactive-reason-select">
+          <option value="">— Select reason —</option>
+          <option value="Assignment ended">Assignment ended</option>
+          <option value="Resignation">Resignation</option>
+          <option value="No call / no show">No call / no show</option>
+          <option value="Termination — attendance">Termination — attendance</option>
+          <option value="Termination — performance">Termination — performance</option>
+          <option value="Termination — policy violation">Termination — policy violation</option>
+          <option value="LOA">Leave of absence</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="form-group" id="inactive-other-wrap" style="display:none">
+        <label>Specify</label>
+        <input type="text" id="inactive-other-input" placeholder="Reason…">
+      </div>
+      <div class="form-group">
+        <label>Notes (optional)</label>
+        <textarea id="inactive-notes" placeholder="Additional details…"></textarea>
+      </div>
+    </div>
+    <div class="inactive-reason-footer">
+      <button class="btn-secondary" onclick="closeInactiveModal()">Cancel</button>
+      <button class="btn-danger" onclick="confirmInactive()">Mark Inactive</button>
+    </div>
+  </div>
+</div>
+
+<!-- UNDO TOAST -->
+<div class="undo-toast" id="undo-toast">
+  <span id="undo-msg">Action completed</span>
+  <button class="undo-btn" onclick="doUndo()">Undo</button>
+</div>
+
+<!-- PRINT AREA -->
+<div id="print-area"></div>
+
+<!-- ═══════════════════════════════════════════════
+     SCRIPT
+═══════════════════════════════════════════════ -->
+<script>
+// ════════════════════════════════════════════
+//  FIREBASE CONFIG  (same project: ceva-attendance)
+//  Uses its own collection: timeoff_employees
+// ════════════════════════════════════════════
+const FB_CONFIG = {
+  apiKey:            "AIzaSyD7r9ykINR7PUgFmbyJIs3vW2n6SZX23g4",
+  authDomain:        "ceva-attendance.firebaseapp.com",
+  databaseURL:       "https://ceva-attendance-default-rtdb.firebaseio.com",
+  projectId:         "ceva-attendance",
+  storageBucket:     "ceva-attendance.firebasestorage.app",
+  messagingSenderId: "315571301869",
+  appId:             "1:315571301869:web:23ae24e454157a2c6f0be4"
+};
+
+// ⚠ REPLACE the values above with your real Firebase config.
+//   Your other apps (attendance tracker) already have this config — copy it.
+
+firebase.initializeApp(FB_CONFIG);
+const auth = firebase.auth();
+const db   = firebase.firestore();
+
+// Collections (never touch 'employees' — that's the attendance tracker)
+const COL_EMPLOYEES = 'timeoff_employees';   // { name, hireDate, agency, active, inactiveReason, inactiveNotes, inactiveAt, createdAt }
+const COL_ATO       = 'timeoff_ato';         // { empId, date, days, note, loggedBy, createdAt }
+const COL_INCIDENTS = 'timeoff_incidents';   // { empId, date, code, pts, note, loggedBy, createdAt }
+const COL_USERS     = 'timeoff_users';       // { email, name, role:'admin'|'edit'|'view'|'pending', createdAt }
+
+// ════════════════════════════════════════════
+//  POINT VALUES & THRESHOLDS (same as main tracker)
+// ════════════════════════════════════════════
+const POINT_VALUES = {
+  'CO (2-Pts)':   2,
+  'NCNS (6-Pts)': 6,
+  'EO (1-Pt)':    1,
+  'EO (0.5-Pt)':  0.5,
+  'TDY (1-Pt)':   1,
+  'TDY (0.5-Pt)': 0.5,
+};
+
+const THRESHOLDS = [
+  { min: 12, level: 'termination', label: 'Termination',         action: 'Termination' },
+  { min: 10, level: 'final',       label: 'Written Final Warning',action: 'Written Final Warning' },
+  { min: 7,  level: 'written',     label: 'Written Warning',      action: 'Written Warning' },
+  { min: 4,  level: 'verbal',      label: 'Verbal Counseling',    action: 'Verbal Counseling' },
+  { min: 0,  level: 'ok',          label: 'Good Standing',        action: null },
+];
+
+// ════════════════════════════════════════════
+//  PRO-RATED ATO TABLE
+//  Month of hire → max days (capped at 10 for year 1; 10 days from Jan 1 onwards)
+// ════════════════════════════════════════════
+//  From spreadsheet "Pro Rated by Hire Date" tab:
+//  Jan=10, Feb=9, Mar=8, Apr=7, May=6, Jun=5, Jul=4, Aug=3, Sep=2, Oct=1, Nov=0, Dec=0
+const ATO_BY_MONTH = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0]; // index 0=Jan
+
+function getMaxAto(hireDateStr) {
+  if (!hireDateStr) return 0;
+  const hire = new Date(hireDateStr);
+  const hireMonth = hire.getMonth(); // 0=Jan
+  return ATO_BY_MONTH[hireMonth] ?? 0;
+}
+
+// If hire year < current year → they get full 10 days for the current year
+function getEffectiveMaxAto(emp) {
+  if (!emp.hireDate) return 0;
+  const hire = new Date(emp.hireDate);
+  const thisYear = new Date().getFullYear();
+  if (hire.getFullYear() < thisYear) return 10;
+  return getMaxAto(emp.hireDate);
+}
+
+// ════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════
+let currentUser = null;    // { uid, email, name, role }
+let employees   = [];      // all from Firestore
+let atoMap      = {};      // empId → [entries]
+let incMap      = {};      // empId → [incidents]
+let usersData   = [];      // for Users tab
+
+let selectedEmp = null;    // employee shown in modal
+let currentModalTab = 'ato';
+let currentMainTab  = 'active';
+let activeTileFilter = null; // { field, value }
+
+let undoStack   = [];      // { type, payload }
+let undoTimer   = null;
+
+// ════════════════════════════════════════════
+//  AUTH
+// ════════════════════════════════════════════
+auth.onAuthStateChanged(async user => {
+  if (user) {
+    // Look up role from timeoff_users
+    const doc = await db.collection(COL_USERS).doc(user.uid).get();
+    if (!doc.exists || doc.data().role === 'pending') {
+      // Pending approval
+      showLoading(false);
+      showLoginScreen();
+      showErr('login-error', 'Your account is pending admin approval.');
+      auth.signOut();
+      return;
+    }
+    const data = doc.data();
+    currentUser = { uid: user.uid, email: user.email, name: data.name, role: data.role };
+    document.getElementById('user-display').textContent = data.name;
+    document.getElementById('user-avatar').textContent  = data.name.charAt(0).toUpperCase();
+
+    // Show admin-only UI
+    if (currentUser.role === 'admin') {
+      document.getElementById('users-tab-btn').style.display = '';
+      document.getElementById('add-emp-btn').style.display   = '';
+    }
+    if (currentUser.role === 'edit' || currentUser.role === 'admin') {
+      document.getElementById('add-emp-btn').style.display = '';
+    }
+
+    hideLoginScreen();
+    document.getElementById('app').style.display = 'block';
+    await loadAll();
+  } else {
+    currentUser = null;
+    document.getElementById('app').style.display = 'none';
+    showLoginScreen();
+  }
+  hideLoading();
+});
+
+function showLoginScreen() {
+  document.getElementById('login-screen').style.display = 'flex';
+}
+
+function hideLoginScreen() {
+  document.getElementById('login-screen').style.display = 'none';
+}
+
+function showPanel(p) {
+  document.getElementById('sign-panel').style.display = p === 'sign' ? 'block' : 'none';
+  document.getElementById('req-panel').style.display  = p === 'req'  ? 'block' : 'none';
+}
+
+async function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  const errEl = document.getElementById('login-error');
+  errEl.style.display = 'none';
+
+  if (!email || !pass) { showErr('login-error', 'Enter email and password.'); return; }
+  showLoading(true, 'Signing in…');
+
+  try {
+    await auth.signInWithEmailAndPassword(email, pass);
+    // onAuthStateChanged handles the rest
+  } catch(e) {
+    hideLoading();
+    showErr('login-error', 'Incorrect email or password.');
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('sign-panel').style.display !== 'none' &&
+      document.getElementById('login-screen').style.display !== 'none') doLogin();
+});
+
+async function doRequestAccount() {
+  const name  = document.getElementById('req-name').value.trim();
+  const email = document.getElementById('req-email').value.trim();
+  const pass  = document.getElementById('req-pass').value;
+  const role  = document.getElementById('req-role').value;
+  const errEl = document.getElementById('req-error');
+  errEl.style.display = 'none';
+
+  if (!name || !email || !pass) { showErr('req-error', 'All fields are required.'); return; }
+  if (pass.length < 8)          { showErr('req-error', 'Password must be at least 8 characters.'); return; }
+
+  showLoading(true, 'Submitting request…');
+  try {
+    const cred = await auth.createUserWithEmailAndPassword(email, pass);
+    await db.collection(COL_USERS).doc(cred.user.uid).set({
+      name, email, role: 'pending', requestedRole: role,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    await auth.signOut();
+    hideLoading();
+    showPanel('sign');
+    alert('Request submitted! An admin will review and approve your account.');
+  } catch(e) {
+    hideLoading();
+    showErr('req-error', e.message || 'Error creating account.');
+  }
+}
+
+function doLogout() {
+  auth.signOut();
+}
+
+function showErr(id, msg) {
+  const el = document.getElementById(id);
+  if (el) { el.textContent = msg; el.style.display = 'block'; }
+}
+
+// ════════════════════════════════════════════
+//  DATA LOADING
+// ════════════════════════════════════════════
+async function loadAll() {
+  showLoading(true, 'Loading employees…');
+  try {
+    const [empSnap, atoSnap, incSnap] = await Promise.all([
+      db.collection(COL_EMPLOYEES).orderBy('name').get(),
+      db.collection(COL_ATO).get(),
+      db.collection(COL_INCIDENTS).get()
+    ]);
+
+    // Build ATO map
+    atoMap = {};
+    atoSnap.forEach(d => {
+      const r = { id: d.id, ...d.data() };
+      if (!atoMap[r.empId]) atoMap[r.empId] = [];
+      atoMap[r.empId].push(r);
+    });
+
+    // Build incident map
+    incMap = {};
+    incSnap.forEach(d => {
+      const r = { id: d.id, ...d.data() };
+      if (!incMap[r.empId]) incMap[r.empId] = [];
+      incMap[r.empId].push(r);
+    });
+
+    // Build employee list with computed values
+    employees = empSnap.docs.map(d => {
+      const emp = { id: d.id, ...d.data() };
+      emp.atoEntries   = (atoMap[emp.id] || []).sort((a,b) => a.date.localeCompare(b.date));
+      emp.atoUsed      = emp.atoEntries.reduce((s,e) => s + (parseFloat(e.days) || 0), 0);
+      emp.atoMax       = getEffectiveMaxAto(emp);
+      emp.atoRemaining = emp.atoMax - emp.atoUsed;
+
+      const allInc = (incMap[emp.id] || []).sort((a,b) => a.date.localeCompare(b.date));
+      emp.allIncidents = allInc;
+      emp.incidents    = rollingIncidents(allInc);
+      emp.rollingPts   = computeRollingPts(emp);
+      emp.level        = getLevel(emp.rollingPts);
+      return emp;
+    });
+
+    renderStats();
+    renderActive();
+    renderInactive();
+
+    if (currentUser.role === 'admin') loadUsers();
+    if (selectedEmp) {
+      selectedEmp = employees.find(e => e.id === selectedEmp.id) || null;
+      if (selectedEmp) renderModal(selectedEmp);
+    }
+
+    hideLoading();
+  } catch(e) {
+    hideLoading();
+    alert('Error loading data: ' + e.message);
+  }
+}
+
+// ════════════════════════════════════════════
+//  POINTS HELPERS
+// ════════════════════════════════════════════
+function rollingIncidents(allInc) {
+  const cutoff = new Date();
+  cutoff.setFullYear(cutoff.getFullYear() - 1);
+  return allInc.filter(i => new Date(i.date) >= cutoff);
+}
+
+function computeRollingPts(emp) {
+  const pts = emp.incidents.reduce((s, i) => s + (parseFloat(i.pts) || 0), 0);
+  const reductions = perfectMonthReductions(emp.incidents);
+  return Math.max(-3, pts - reductions); // -3 floor
+}
+
+function perfectMonthReductions(incidents) {
+  const today = new Date();
+  let reductions = 0;
+  for (let m = 1; m <= 12; m++) {
+    const checkMonth = new Date(today.getFullYear(), today.getMonth() - m, 1);
+    const monthEnd   = new Date(checkMonth.getFullYear(), checkMonth.getMonth() + 1, 0);
+    if (monthEnd > today) continue;
+    const hadIncident = incidents.some(i => {
+      const d = new Date(i.date);
+      return d.getFullYear() === checkMonth.getFullYear() && d.getMonth() === checkMonth.getMonth();
+    });
+    if (!hadIncident) reductions++;
+  }
+  return reductions;
+}
+
+function getLevel(pts) {
+  for (const t of THRESHOLDS) { if (pts >= t.min) return t; }
+  return THRESHOLDS[THRESHOLDS.length - 1];
+}
+
+// ════════════════════════════════════════════
+//  RENDER HELPERS
+// ════════════════════════════════════════════
+function fmtPts(pts) {
+  return pts % 1 === 0 ? String(pts) : pts.toFixed(1);
+}
+
+function fmtDays(d) {
+  return d % 1 === 0 ? String(d) : d.toFixed(1);
+}
+
+function fmtDate(str) {
+  if (!str) return '—';
+  const d = new Date(str + 'T12:00:00');
+  return d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+}
+
+function statusPill(active) {
+  return active !== false
+    ? '<span class="status-pill status-active">Active</span>'
+    : '<span class="status-pill status-inactive">Inactive</span>';
+}
+
+function ptsBadge(pts) {
+  const level = getLevel(pts);
+  const cls = level.level === 'ok' ? 'pts-green' : level.level === 'verbal' ? 'pts-yellow' :
+              level.level === 'written' ? 'pts-orange' : 'pts-red';
+  return `<span class="pts-badge ${cls}">${fmtPts(pts)}</span>`;
+}
+
+// ════════════════════════════════════════════
+//  STAT TILES
+// ════════════════════════════════════════════
+function renderStats() {
+  const active = employees.filter(e => e.active !== false);
+  document.getElementById('stat-total').textContent    = active.length;
+  document.getElementById('stat-ato-ok').textContent   = active.filter(e => e.atoRemaining > 0).length;
+  document.getElementById('stat-ato-over').textContent = active.filter(e => e.atoRemaining < 0).length;
+  document.getElementById('stat-verbal').textContent   = active.filter(e => e.rollingPts >= 4 && e.rollingPts < 7).length;
+  document.getElementById('stat-final').textContent    = active.filter(e => e.rollingPts >= 10).length;
+}
+
+let tileFilterField = null, tileFilterValue = null;
+
+function tileFilter(field, value) {
+  tileFilterField = field; tileFilterValue = value;
+  // Update active tile visual
+  document.querySelectorAll('.stat-tile').forEach(el => el.classList.remove('active-filter'));
+  const idMap = { 'ato:ok': 'tile-ato-ok', 'ato:over': 'tile-ato-over', 'pts:verbal': 'tile-verbal', 'pts:final': 'tile-final' };
+  const el = document.getElementById(idMap[`${field}:${value}`]);
+  if (el) el.classList.add('active-filter');
+  // Sync the filter dropdowns
+  if (field === 'ato') { document.getElementById('filter-ato').value = value; document.getElementById('filter-pts').value = ''; }
+  if (field === 'pts') { document.getElementById('filter-pts').value = value; document.getElementById('filter-ato').value = ''; }
+  renderActive();
+}
+
+function clearTileFilter() {
+  tileFilterField = null; tileFilterValue = null;
+  document.querySelectorAll('.stat-tile').forEach(el => el.classList.remove('active-filter'));
+  document.getElementById('filter-ato').value = '';
+  document.getElementById('filter-pts').value = '';
+  renderActive();
+}
+
+// ════════════════════════════════════════════
+//  ACTIVE LIST
+// ════════════════════════════════════════════
+function renderActive() {
+  const search    = document.getElementById('search-active').value.toLowerCase();
+  const atoFilter = document.getElementById('filter-ato').value;
+  const ptsFilter = document.getElementById('filter-pts').value;
+
+  let list = employees.filter(e => e.active !== false);
+
+  if (search) list = list.filter(e => e.name.toLowerCase().includes(search));
+
+  if (atoFilter === 'ok')   list = list.filter(e => e.atoRemaining > 0);
+  if (atoFilter === 'none') list = list.filter(e => e.atoRemaining === 0);
+  if (atoFilter === 'over') list = list.filter(e => e.atoRemaining < 0);
+
+  if (ptsFilter === 'ok')      list = list.filter(e => e.rollingPts < 4);
+  if (ptsFilter === 'verbal')  list = list.filter(e => e.rollingPts >= 4 && e.rollingPts < 7);
+  if (ptsFilter === 'written') list = list.filter(e => e.rollingPts >= 7 && e.rollingPts < 10);
+  if (ptsFilter === 'final')   list = list.filter(e => e.rollingPts >= 10);
+
+  list.sort((a,b) => a.name.localeCompare(b.name));
+
+  const container = document.getElementById('list-active');
+  if (list.length === 0) {
+    container.innerHTML = '<div class="detail-empty"><div>No employees match the current filters.</div></div>';
+    return;
+  }
+
+  container.innerHTML = list.map(e => {
+    const atoColor = e.atoRemaining < 0 ? 'var(--ceva-red)' : e.atoRemaining === 0 ? 'var(--gray-500)' : 'var(--green)';
+    return `<div class="emp-row" onclick="openEmpModal('${e.id}')">
+      <div class="emp-row-name">${e.name}</div>
+      <div class="emp-row-hire" style="color:var(--gray-500)">Hired ${fmtDate(e.hireDate)}</div>
+      <div class="emp-row-ato" style="color:${atoColor}">
+        ${fmtDays(e.atoUsed)} / ${e.atoMax} days ATO
+      </div>
+      <div class="emp-row-pts">${ptsBadge(e.rollingPts)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════
+//  INACTIVE LIST
+// ════════════════════════════════════════════
+function renderInactive() {
+  const search = document.getElementById('search-inactive').value.toLowerCase();
+  let list = employees.filter(e => e.active === false);
+  if (search) list = list.filter(e => e.name.toLowerCase().includes(search));
+  list.sort((a,b) => a.name.localeCompare(b.name));
+
+  const container = document.getElementById('list-inactive');
+  if (list.length === 0) {
+    container.innerHTML = '<div class="detail-empty"><div>No inactive employees.</div></div>';
+    return;
+  }
+
+  container.innerHTML = list.map(e => `
+    <div class="emp-row" onclick="openEmpModal('${e.id}')">
+      <div class="emp-row-name">${e.name}</div>
+      <div class="emp-row-hire" style="color:var(--gray-500)">Hired ${fmtDate(e.hireDate)}</div>
+      <div style="font-size:12px;color:var(--orange);flex:1">
+        ${e.inactiveReason || 'Inactive'} ${e.inactiveAt ? '· ' + fmtDate(e.inactiveAt) : ''}
+      </div>
+      <div class="emp-row-pts">${ptsBadge(e.rollingPts)}</div>
+    </div>`).join('');
+}
+
+// ════════════════════════════════════════════
+//  MAIN TAB SWITCHING
+// ════════════════════════════════════════════
+function switchMainTab(tab) {
+  currentMainTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + tab).classList.add('active');
+}
+
+// ════════════════════════════════════════════
+//  EMPLOYEE MODAL
+// ════════════════════════════════════════════
+function openEmpModal(empId) {
+  selectedEmp = employees.find(e => e.id === empId);
+  if (!selectedEmp) return;
+  renderModal(selectedEmp);
+  document.getElementById('emp-modal').classList.add('open');
+}
+
+function closeEmpModal() {
+  document.getElementById('emp-modal').classList.remove('open');
+  selectedEmp = null;
+}
+
+function renderModal(emp) {
+  document.getElementById('modal-name').textContent = emp.name;
+  document.getElementById('modal-meta').textContent =
+    `Hired ${fmtDate(emp.hireDate)}${emp.agency ? ' · ' + emp.agency : ''}`;
+  document.getElementById('modal-status-badge').innerHTML = statusPill(emp.active !== false);
+
+  // Toggle status button
+  const toggleBtn = document.getElementById('modal-toggle-status-btn');
+  if (currentUser.role === 'admin' || currentUser.role === 'edit') {
+    toggleBtn.style.display = '';
+    toggleBtn.textContent   = emp.active !== false ? 'Mark Inactive' : 'Reactivate';
+  } else {
+    toggleBtn.style.display = 'none';
+  }
+
+  // Show edit controls
+  const canEdit = currentUser.role === 'admin' || currentUser.role === 'edit';
+  document.getElementById('modal-add-ato-row').style.display      = canEdit ? '' : 'none';
+  document.getElementById('modal-add-incident-row').style.display  = canEdit ? '' : 'none';
+  document.getElementById('ato-remove-col').style.display          = canEdit ? '' : 'none';
+  document.getElementById('inc-remove-col').style.display          = canEdit ? '' : 'none';
+
+  renderModalAto(emp);
+  renderModalPts(emp);
+}
+
+/* ATO panel */
+function renderModalAto(emp) {
+  const usedDays = emp.atoUsed;
+  const maxDays  = emp.atoMax;
+  const rem      = emp.atoRemaining;
+  const pct      = maxDays > 0 ? Math.min(100, (usedDays / maxDays) * 100) : (usedDays > 0 ? 100 : 0);
+
+  document.getElementById('modal-ato-summary').innerHTML = `
+    <div class="ato-stat">
+      <div class="label">Max Allowed</div>
+      <div class="value">${maxDays}</div>
+      <div class="sub">days (pro-rated)</div>
+    </div>
+    <div class="ato-stat">
+      <div class="label">ATO Used</div>
+      <div class="value">${fmtDays(usedDays)}</div>
+      <div class="sub">days taken</div>
+    </div>
+    <div class="ato-stat">
+      <div class="label">Remaining</div>
+      <div class="value" style="color:${rem < 0 ? 'var(--ceva-red)' : rem === 0 ? 'var(--gray-500)' : 'var(--green)'}">${fmtDays(rem)}</div>
+      <div class="sub">${rem < 0 ? 'over allowance' : rem === 0 ? 'exhausted' : 'days left'}</div>
+    </div>
+    <div class="ato-stat">
+      <div class="label">Year</div>
+      <div class="value">${new Date().getFullYear()}</div>
+      <div class="sub">current year</div>
+    </div>`;
+
+  // Balance bar
+  const fill = document.getElementById('modal-ato-bar-fill');
+  fill.style.width = pct + '%';
+  fill.className   = 'ato-bar-fill' + (pct >= 100 ? ' over' : pct >= 80 ? ' danger' : pct >= 60 ? ' warn' : '');
+  document.getElementById('modal-ato-bar-label-right').textContent =
+    `${fmtDays(usedDays)} / ${maxDays} days`;
+
+  // Set today as default date
+  document.getElementById('ato-date-input').value = new Date().toISOString().slice(0,10);
+
+  // ATO table
+  const tbody = document.getElementById('modal-ato-tbody');
+  const emptyEl = document.getElementById('modal-ato-empty');
+  const canEdit  = currentUser.role === 'admin' || currentUser.role === 'edit';
+
+  if (!emp.atoEntries || emp.atoEntries.length === 0) {
+    tbody.innerHTML  = '';
+    emptyEl.style.display = 'block';
+  } else {
+    emptyEl.style.display = 'none';
+    tbody.innerHTML = emp.atoEntries.map(entry => `
+      <tr>
+        <td>${fmtDate(entry.date)}</td>
+        <td>${fmtDays(parseFloat(entry.days))} day${parseFloat(entry.days) !== 1 ? 's' : ''}</td>
+        <td style="color:var(--gray-500)">${entry.loggedBy || '—'}</td>
+        <td style="color:var(--gray-500)">${entry.note || '—'}</td>
+        ${canEdit ? `<td><button class="btn-remove-ato" onclick="removeAto('${entry.id}','${emp.id}')">Remove</button></td>` : ''}
+      </tr>`).join('');
+  }
+}
+
+/* Points panel */
+function renderModalPts(emp) {
+  const pts = emp.rollingPts;
+  const perfect = perfectMonthReductions(emp.incidents);
+
+  document.getElementById('modal-pts-stats').innerHTML = `
+    <div class="pts-detail-stat">
+      <div class="label">Rolling 12-mo</div>
+      <div class="value">${fmtPts(pts)}</div>
+    </div>
+    <div class="pts-detail-stat">
+      <div class="label">Incidents (12mo)</div>
+      <div class="value">${emp.incidents.length}</div>
+    </div>
+    <div class="pts-detail-stat">
+      <div class="label">Perfect Months</div>
+      <div class="value">${perfect}</div>
+    </div>
+    <div class="pts-detail-stat">
+      <div class="label">Floor</div>
+      <div class="value" style="color:var(--green)">−3</div>
+    </div>`;
+
+  // Discipline banner
+  const level  = emp.level;
+  const banner = document.getElementById('modal-pts-banner');
+  banner.className = 'discipline-banner ' + level.level;
+
+  if (level.level === 'ok') {
+    document.getElementById('modal-banner-text').textContent = 'Good Standing';
+    document.getElementById('modal-banner-sub').textContent  = `${fmtPts(pts)} pts — below the 4-point verbal threshold`;
+    document.getElementById('modal-print-btn').style.display = 'none';
+  } else {
+    const nextT  = THRESHOLDS.find(t => t.min > level.min && t.min <= 12);
+    const toNext = nextT ? (nextT.min - pts).toFixed(1) : null;
+    document.getElementById('modal-banner-text').textContent = `${level.label} — ${fmtPts(pts)} points`;
+    document.getElementById('modal-banner-sub').textContent  = level.level === 'termination'
+      ? 'At or above 12 points — eligible for termination'
+      : `${toNext} more point${toNext == 1 ? '' : 's'} to ${nextT?.label || 'termination'}`;
+    document.getElementById('modal-print-btn').style.display = '';
+  }
+
+  // Set today as default incident date
+  document.getElementById('inc-date-input').value = new Date().toISOString().slice(0,10);
+
+  // Incidents table
+  const canEdit = currentUser.role === 'admin' || currentUser.role === 'edit';
+  const tbody   = document.getElementById('modal-inc-tbody');
+  const emptyEl = document.getElementById('modal-inc-empty');
+
+  if (!emp.incidents || emp.incidents.length === 0) {
+    tbody.innerHTML  = '';
+    emptyEl.style.display = 'block';
+  } else {
+    emptyEl.style.display = 'none';
+    tbody.innerHTML = [...emp.incidents].reverse().map(i => `
+      <tr>
+        <td>${fmtDate(i.date)}</td>
+        <td><span class="incident-code points">${i.code}</span></td>
+        <td>${fmtPts(parseFloat(i.pts))}</td>
+        <td style="color:var(--gray-500)">${i.note || '—'}</td>
+        ${canEdit ? `<td><button class="btn-remove-incident" onclick="removeIncident('${i.id}','${emp.id}')">Remove</button></td>` : ''}
+      </tr>`).join('');
+  }
+
+  // Monthly grid
+  renderMonthlyGrid(emp);
+}
+
+function renderMonthlyGrid(emp) {
+  const grid  = document.getElementById('modal-monthly-grid');
+  const today = new Date();
+  const months = [];
+
+  // Build monthly points from all incidents (not just rolling)
+  const monthlyPts = {};
+  (emp.allIncidents || []).forEach(i => {
+    const d  = new Date(i.date + 'T12:00:00');
+    const mo = d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    monthlyPts[mo] = (monthlyPts[mo] || 0) + (parseFloat(i.pts) || 0);
+  });
+
+  for (let m = 11; m >= 0; m--) {
+    const d  = new Date(today.getFullYear(), today.getMonth() - m, 1);
+    const mo = d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    const pts = monthlyPts[mo] || 0;
+    const isComplete = m > 0;
+    months.push({ mo, pts, isPerfect: isComplete && pts === 0 });
+  }
+
+  grid.innerHTML = months.map(mo => `
+    <div class="month-block ${mo.isPerfect ? 'perfect' : ''}">
+      <span class="mo">${mo.mo}</span>
+      <span class="mo-pts">${mo.pts === 0 ? '—' : fmtPts(mo.pts)}</span>
+    </div>`).join('');
+}
+
+/* Modal internal tab switch */
+function switchModalTab(tab) {
+  currentModalTab = tab;
+  document.querySelectorAll('.modal-tab').forEach(b => b.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.querySelectorAll('.modal-tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('modal-panel-' + tab).classList.add('active');
+}
+
+// ════════════════════════════════════════════
+//  ADD ATO
+// ════════════════════════════════════════════
+async function addAtoEntry() {
+  const emp  = selectedEmp;
+  if (!emp) return;
+  const date = document.getElementById('ato-date-input').value;
+  const days = parseFloat(document.getElementById('ato-days-input').value);
+  const note = document.getElementById('ato-note-input').value.trim();
+
+  if (!date) { alert('Please select a date.'); return; }
+
+  showLoading(true, 'Saving ATO entry…');
+  try {
+    const ref = await db.collection(COL_ATO).add({
+      empId: emp.id, date, days, note,
+      loggedBy: currentUser.name,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    // Push to undo stack
+    pushUndo({ type: 'remove-ato', atoId: ref.id, empId: emp.id,
+               msg: `Logged ${fmtDays(days)} ATO day${days !== 1 ? 's' : ''} for ${emp.name}` });
+
+    document.getElementById('ato-note-input').value = '';
+    await loadAll();
+  } catch(e) {
+    hideLoading();
+    alert('Error: ' + e.message);
+  }
+}
+
+async function removeAto(atoId, empId) {
+  if (!confirm('Remove this ATO entry?')) return;
+  showLoading(true, 'Removing…');
+  try {
+    const doc = await db.collection(COL_ATO).doc(atoId).get();
+    const data = doc.data();
+    await db.collection(COL_ATO).doc(atoId).delete();
+    pushUndo({ type: 'restore-ato', data: { id: atoId, ...data }, msg: `Removed ATO entry for ${selectedEmp?.name || ''}` });
+    await loadAll();
+  } catch(e) { hideLoading(); alert('Error: ' + e.message); }
+}
+
+// ════════════════════════════════════════════
+//  ADD INCIDENT
+// ════════════════════════════════════════════
+async function addIncident() {
+  const emp  = selectedEmp;
+  if (!emp) return;
+  const date = document.getElementById('inc-date-input').value;
+  const code = document.getElementById('inc-code-input').value;
+  const note = document.getElementById('inc-note-input').value.trim();
+  const pts  = POINT_VALUES[code] || 0;
+
+  if (!date) { alert('Please select a date.'); return; }
+
+  showLoading(true, 'Saving incident…');
+  try {
+    const ref = await db.collection(COL_INCIDENTS).add({
+      empId: emp.id, date, code, pts, note,
+      loggedBy: currentUser.name,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    pushUndo({ type: 'remove-incident', incId: ref.id, empId: emp.id,
+               msg: `Added ${code} (${fmtPts(pts)} pts) for ${emp.name}` });
+
+    document.getElementById('inc-note-input').value = '';
+    await loadAll();
+  } catch(e) {
+    hideLoading();
+    alert('Error: ' + e.message);
+  }
+}
+
+async function removeIncident(incId, empId) {
+  if (!confirm('Remove this incident? This cannot be undone immediately.')) return;
+  showLoading(true, 'Removing…');
+  try {
+    const doc = await db.collection(COL_INCIDENTS).doc(incId).get();
+    const data = doc.data();
+    await db.collection(COL_INCIDENTS).doc(incId).delete();
+    pushUndo({ type: 'restore-incident', data: { id: incId, ...data }, msg: `Removed incident for ${selectedEmp?.name || ''}` });
+    await loadAll();
+  } catch(e) { hideLoading(); alert('Error: ' + e.message); }
+}
+
+// ════════════════════════════════════════════
+//  ADD EMPLOYEE
+// ════════════════════════════════════════════
+function openAddEmployee() {
+  document.getElementById('new-emp-name').value  = '';
+  document.getElementById('new-emp-hire').value  = new Date().toISOString().slice(0,10);
+  document.getElementById('new-emp-agency').value = '';
+  document.getElementById('add-emp-modal').classList.add('open');
+}
+
+function closeAddEmployee() {
+  document.getElementById('add-emp-modal').classList.remove('open');
+}
+
+async function saveNewEmployee() {
+  const name   = document.getElementById('new-emp-name').value.trim();
+  const hire   = document.getElementById('new-emp-hire').value;
+  const agency = document.getElementById('new-emp-agency').value.trim();
+
+  if (!name || !hire) { alert('Name and hire date are required.'); return; }
+
+  showLoading(true, 'Adding employee…');
+  try {
+    const ref = await db.collection(COL_EMPLOYEES).add({
+      name, hireDate: hire, agency, active: true,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    closeAddEmployee();
+    await loadAll();
+  } catch(e) { hideLoading(); alert('Error: ' + e.message); }
+}
+
+// ════════════════════════════════════════════
+//  ACTIVE / INACTIVE TOGGLE
+// ════════════════════════════════════════════
+let pendingInactiveEmpId = null;
+
+function toggleEmpStatus() {
+  const emp = selectedEmp;
+  if (!emp) return;
+
+  if (emp.active !== false) {
+    // Going inactive — need a reason
+    pendingInactiveEmpId = emp.id;
+    document.getElementById('inactive-reason-select').value = '';
+    document.getElementById('inactive-other-wrap').style.display = 'none';
+    document.getElementById('inactive-other-input').value = '';
+    document.getElementById('inactive-notes').value = '';
+    document.getElementById('inactive-reason-modal').classList.add('open');
+  } else {
+    // Reactivating
+    if (!confirm(`Reactivate ${emp.name}?`)) return;
+    setActiveStatus(emp.id, true, null, null);
+  }
+}
+
+document.getElementById('inactive-reason-select').addEventListener('change', function() {
+  document.getElementById('inactive-other-wrap').style.display = this.value === 'Other' ? '' : 'none';
+});
+
+function closeInactiveModal() {
+  document.getElementById('inactive-reason-modal').classList.remove('open');
+  pendingInactiveEmpId = null;
+}
+
+async function confirmInactive() {
+  const reason = document.getElementById('inactive-reason-select').value;
+  const other  = document.getElementById('inactive-other-input').value.trim();
+  const notes  = document.getElementById('inactive-notes').value.trim();
+
+  if (!reason) { alert('Please select a reason.'); return; }
+  const finalReason = reason === 'Other' ? (other || 'Other') : reason;
+
+  closeInactiveModal();
+  await setActiveStatus(pendingInactiveEmpId, false, finalReason, notes);
+}
+
+async function setActiveStatus(empId, active, reason, notes) {
+  showLoading(true, 'Updating…');
+  try {
+    const update = { active };
+    if (!active) {
+      update.inactiveReason = reason;
+      update.inactiveNotes  = notes || '';
+      update.inactiveAt     = new Date().toISOString().slice(0,10);
+    } else {
+      update.inactiveReason = null;
+      update.inactiveNotes  = null;
+      update.inactiveAt     = null;
+    }
+    await db.collection(COL_EMPLOYEES).doc(empId).update(update);
+
+    const emp = employees.find(e => e.id === empId);
+    pushUndo({ type: 'toggle-status', empId, wasActive: !active,
+               msg: `${active ? 'Reactivated' : 'Inactivated'} ${emp?.name || ''}` });
+    await loadAll();
+    if (selectedEmp && selectedEmp.id === empId) {
+      selectedEmp = employees.find(e => e.id === empId) || null;
+      if (selectedEmp) renderModal(selectedEmp);
+    }
+  } catch(e) { hideLoading(); alert('Error: ' + e.message); }
+}
+
+// ════════════════════════════════════════════
+//  UNDO
+// ════════════════════════════════════════════
+function pushUndo(action) {
+  undoStack.push(action);
+  showUndoToast(action.msg);
+}
+
+function showUndoToast(msg) {
+  clearTimeout(undoTimer);
+  document.getElementById('undo-msg').textContent = msg;
+  document.getElementById('undo-toast').classList.add('show');
+  undoTimer = setTimeout(() => {
+    document.getElementById('undo-toast').classList.remove('show');
+    undoStack = [];
+  }, 7000);
+}
+
+async function doUndo() {
+  const action = undoStack.pop();
+  if (!action) return;
+  document.getElementById('undo-toast').classList.remove('show');
+  clearTimeout(undoTimer);
+
+  showLoading(true, 'Undoing…');
+  try {
+    if (action.type === 'remove-ato') {
+      await db.collection(COL_ATO).doc(action.atoId).delete();
+    } else if (action.type === 'restore-ato') {
+      const { id, ...data } = action.data;
+      await db.collection(COL_ATO).doc(id).set(data);
+    } else if (action.type === 'remove-incident') {
+      await db.collection(COL_INCIDENTS).doc(action.incId).delete();
+    } else if (action.type === 'restore-incident') {
+      const { id, ...data } = action.data;
+      await db.collection(COL_INCIDENTS).doc(id).set(data);
+    } else if (action.type === 'toggle-status') {
+      await db.collection(COL_EMPLOYEES).doc(action.empId).update({ active: action.wasActive });
+    }
+    await loadAll();
+  } catch(e) { hideLoading(); alert('Error undoing: ' + e.message); }
+}
+
+// ════════════════════════════════════════════
+//  PRINT WRITE-UP
+// ════════════════════════════════════════════
+function printWriteUp() {
+  const emp  = selectedEmp;
+  if (!emp) return;
+  const level = emp.level;
+  const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const pts   = emp.rollingPts;
+
+  const incRows = [...emp.incidents].reverse().map(i =>
+    `<tr><td>${fmtDate(i.date)}</td><td>${i.code}</td><td>${fmtPts(parseFloat(i.pts))}</td><td>${i.note || ''}</td></tr>`
+  ).join('');
+
+  const bodyText = `This is to notify you that you have accumulated a total of ${fmtPts(pts)} attendance point${pts !== 1 ? 's' : ''} in the rolling 12-month period.
+
+In accordance with the company's attendance policy, the maximum number of attendance points allowed is 12. Accumulation of 12 or more points may result in termination.
+
+This notice serves as a ${level.label.toUpperCase()}. Additional attendance violations may lead to further disciplinary action, up to and including termination.
+
+You are expected to maintain regular and reliable attendance moving forward.`;
+
+  document.getElementById('print-area').innerHTML = `
+    <div class="print-header">
+      <div class="co-name">CEVA Logistics — Temp Associates</div>
+      <div class="doc-title">EMPLOYEE WARNING NOTICE</div>
+    </div>
+    <div class="print-section">
+      <div class="print-fields">
+        <div class="print-field" style="grid-column:1/3">
+          <label>Employee Name</label>
+          <div class="value">${emp.name}</div>
+        </div>
+        <div class="print-field">
+          <label>Agency</label>
+          <div class="value">${emp.agency || '—'}</div>
+        </div>
+      </div>
+      <div class="print-fields">
+        <div class="print-field">
+          <label>Hire Date</label>
+          <div class="value">${fmtDate(emp.hireDate)}</div>
+        </div>
+        <div class="print-field">
+          <label>Location</label>
+          <div class="value">MAST · 16800639</div>
+        </div>
+        <div class="print-field">
+          <label>Date of Notice</label>
+          <div class="value">${today}</div>
+        </div>
+      </div>
+    </div>
+    <div class="print-section">
+      <div class="print-section-label">Violation Type</div>
+      <p>This is a <strong>${level.label.toUpperCase()}</strong> for <strong>attendance</strong>.</p>
+    </div>
+    <div class="print-section">
+      <div class="print-section-label">Details</div>
+      <div style="white-space:pre-line;border:0.5pt solid #ccc;padding:10pt;font-size:11pt">${bodyText}</div>
+      ${emp.incidents.length > 0 ? `
+      <table class="print-table" style="margin-top:10pt">
+        <thead><tr><th>Date</th><th>Code</th><th>Points</th><th>Note</th></tr></thead>
+        <tbody>${incRows}</tbody>
+        <tfoot><tr>
+          <td colspan="2"><strong>Rolling 12-Month Total</strong></td>
+          <td><strong>${fmtPts(pts)}</strong></td><td></td>
+        </tr></tfoot>
+      </table>` : ''}
+    </div>
+    <div class="print-section" style="margin-top:20pt">
+      <div class="print-sig-row">
+        <div><div class="print-sig-line"></div><div class="print-sig-label">Supervisor Name &amp; Signature</div></div>
+        <div><div class="print-sig-line"></div><div class="print-sig-label">Date</div></div>
+      </div>
+      <div class="print-sig-row" style="margin-top:16pt">
+        <div><div class="print-sig-line"></div><div class="print-sig-label">Employee Signature (I have read this notice)</div></div>
+        <div><div class="print-sig-line"></div><div class="print-sig-label">Date</div></div>
+      </div>
+    </div>`;
+
+  window.print();
+}
+
+// ════════════════════════════════════════════
+//  USERS TAB (admin)
+// ════════════════════════════════════════════
+async function loadUsers() {
+  try {
+    const snap = await db.collection(COL_USERS).get();
+    usersData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+    const pending = usersData.filter(u => u.role === 'pending').length;
+    const badge   = document.getElementById('pending-badge');
+    const banner  = document.getElementById('pending-banner');
+    if (pending > 0) {
+      badge.textContent   = pending;
+      badge.style.display = '';
+      banner.style.display = '';
+    } else {
+      badge.style.display  = 'none';
+      banner.style.display = 'none';
+    }
+
+    renderUsers();
+  } catch(e) { console.error('loadUsers:', e); }
+}
+
+function renderUsers() {
+  const tbody = document.getElementById('users-tbody');
+  if (!usersData.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--gray-500)">No users found.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = usersData.map(u => {
+    const rolePill = `<span class="role-pill role-${u.role}">${u.role}</span>`;
+    let actions = '';
+    if (u.id !== currentUser.uid) {
+      if (u.role === 'pending') {
+        actions = `
+          <button class="btn-secondary" style="font-size:12px;padding:4px 10px;margin-right:6px" onclick="approveUser('${u.id}','view')">Approve (View)</button>
+          <button class="btn-secondary" style="font-size:12px;padding:4px 10px;margin-right:6px" onclick="approveUser('${u.id}','edit')">Approve (Edit)</button>
+          <button class="btn-danger" style="font-size:12px;padding:4px 10px" onclick="denyUser('${u.id}')">Deny</button>`;
+      } else {
+        const opts = ['view','edit','admin'].filter(r => r !== u.role).map(r =>
+          `<option value="${r}">${r}</option>`).join('');
+        actions = `
+          <select style="font-size:12px;padding:4px 8px;border:1px solid var(--gray-200);border-radius:3px;margin-right:6px" onchange="changeRole('${u.id}',this.value)">
+            <option value="">Change role…</option>${opts}
+          </select>
+          <button class="btn-danger" style="font-size:12px;padding:4px 10px" onclick="removeUser('${u.id}')">Remove</button>`;
+      }
+    }
+    return `<tr>
+      <td style="font-weight:500">${u.name || '—'}</td>
+      <td style="color:var(--gray-500)">${u.email || '—'}</td>
+      <td>${rolePill}</td>
+      <td>${u.role === 'pending' ? `<span style="font-size:12px;color:var(--yellow)">Requested: ${u.requestedRole || '?'}</span>` : '—'}</td>
+      <td>${actions}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function approveUser(uid, role) {
+  showLoading(true, 'Approving…');
+  try {
+    await db.collection(COL_USERS).doc(uid).update({ role });
+    await loadUsers();
+    hideLoading();
+  } catch(e) { hideLoading(); alert('Error: ' + e.message); }
+}
+
+async function denyUser(uid) {
+  if (!confirm('Deny and delete this account request?')) return;
+  showLoading(true, 'Removing…');
+  try {
+    await db.collection(COL_USERS).doc(uid).delete();
+    await loadUsers();
+    hideLoading();
+  } catch(e) { hideLoading(); alert('Error: ' + e.message); }
+}
+
+async function changeRole(uid, role) {
+  if (!role) return;
+  showLoading(true, 'Updating role…');
+  try {
+    await db.collection(COL_USERS).doc(uid).update({ role });
+    await loadUsers();
+    hideLoading();
+  } catch(e) { hideLoading(); alert('Error: ' + e.message); }
+}
+
+async function removeUser(uid) {
+  if (!confirm('Remove this user? They will no longer be able to sign in.')) return;
+  showLoading(true, 'Removing…');
+  try {
+    await db.collection(COL_USERS).doc(uid).delete();
+    await loadUsers();
+    hideLoading();
+  } catch(e) { hideLoading(); alert('Error: ' + e.message); }
+}
+
+// ════════════════════════════════════════════
+//  LOADING HELPERS
+// ════════════════════════════════════════════
+function showLoading(show, msg) {
+  const el = document.getElementById('loading-overlay');
+  if (show) {
+    document.getElementById('loading-text').textContent = msg || 'Loading…';
+    el.style.display = 'flex';
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+function hideLoading() { showLoading(false); }
+
+// Close modals on overlay click
+document.getElementById('emp-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeEmpModal();
+});
+document.getElementById('add-emp-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeAddEmployee();
+});
+document.getElementById('inactive-reason-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeInactiveModal();
+});
+
+// ESC to close modals
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (document.getElementById('emp-modal').classList.contains('open')) closeEmpModal();
+    if (document.getElementById('add-emp-modal').classList.contains('open')) closeAddEmployee();
+    if (document.getElementById('inactive-reason-modal').classList.contains('open')) closeInactiveModal();
+  }
+});
+</script>
+</body>
+</html>
