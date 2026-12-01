@@ -1388,7 +1388,7 @@ body {
         </div>
 
         <!-- Incidents table -->
-        <div class="section-label">Incidents (rolling 12 months · starts after 90-day mark)</div>
+        <div class="section-label">Incidents (rolling 12 months)</div>
         <table class="incidents-table">
           <thead>
             <tr>
@@ -1785,20 +1785,10 @@ async function loadAll() {
 //  POINTS HELPERS
 // ════════════════════════════════════════════
 function rollingIncidents(allInc, emp) {
-  // Rolling 12-month window
+  // Rolling 12-month window — points count from day 1
   const cutoff = new Date();
   cutoff.setFullYear(cutoff.getFullYear() - 1);
-
-  // 90-day rule: points don't count until 90 days after hire (or return date)
-  const startDateStr = emp ? (emp.returnDate || emp.hireDate) : null;
-  const ninetyDayMark = startDateStr ? new Date(new Date(startDateStr).getTime() + 90 * 86400000) : null;
-
-  return allInc.filter(i => {
-    const d = new Date(i.date);
-    if (d < cutoff) return false;                            // outside 12-month window
-    if (ninetyDayMark && d < ninetyDayMark && i.code !== 'IMPORT') return false; // before 90 days
-    return true;
-  });
+  return allInc.filter(i => new Date(i.date) >= cutoff);
 }
 
 function computeRollingPts(emp) {
@@ -2132,7 +2122,7 @@ function renderModalPts(emp) {
       <div class="value" style="color:var(--green)">0</div>
     </div>`;
 
-  // 90-day probation notice
+  // 90-day notice — perfect month rolloff credits don't start until 90 days
   const startDateStr = emp.returnDate || emp.hireDate;
   if (startDateStr) {
     const ninetyDay = new Date(new Date(startDateStr).getTime() + 90 * 86400000);
@@ -2140,7 +2130,7 @@ function renderModalPts(emp) {
     if (today < ninetyDay) {
       document.getElementById('modal-pts-stats').innerHTML +=
         `<div style="grid-column:1/-1;background:var(--yellow-bg);color:var(--yellow);border-radius:6px;padding:8px 12px;font-size:12px;font-weight:500;margin-top:4px;">
-          ⏳ Within 90-day period — points not counted until ${ninetyDay.toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'})}
+          ⏳ Within 90-day period — perfect month rolloff credits start ${ninetyDay.toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'})}
         </div>`;
     }
   }
