@@ -1192,6 +1192,9 @@ body {
           <option value="written">Written (7–9.5)</option>
           <option value="final">Final/Term (10+)</option>
         </select>
+        <select id="filter-agency" onchange="renderActive()">
+          <option value="">All agencies</option>
+        </select>
         <button class="btn-refresh" onclick="loadAll()">↻ Refresh</button>
         <button class="btn-secondary" id="add-emp-btn" onclick="openAddEmployee()" style="display:none">+ Add Employee</button>
       </div>
@@ -1274,6 +1277,7 @@ body {
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <span id="modal-status-badge"></span>
+        <button class="btn-secondary" id="modal-edit-emp-btn" onclick="openEditEmployee()" style="display:none;font-size:12px;padding:6px 12px;">✏ Edit</button>
         <button class="btn-secondary" id="modal-toggle-status-btn" onclick="toggleEmpStatus()" style="display:none;font-size:12px;padding:6px 12px;"></button>
         <button class="modal-close" onclick="closeEmpModal()">✕</button>
       </div>
@@ -1307,14 +1311,18 @@ body {
             <input type="date" id="ato-date-input">
           </div>
           <div class="form-group">
-            <label>Days</label>
-            <select id="ato-days-input">
-              <option value="0.5">0.5 day</option>
-              <option value="1" selected>1 day</option>
-              <option value="1.5">1.5 days</option>
-              <option value="2">2 days</option>
-              <option value="2.5">2.5 days</option>
-              <option value="3">3 days</option>
+            <label>Hours</label>
+            <select id="ato-hours-input">
+              <option value="1">1 hr</option>
+              <option value="2">2 hrs</option>
+              <option value="3">3 hrs</option>
+              <option value="4">4 hrs</option>
+              <option value="5">5 hrs</option>
+              <option value="6">6 hrs</option>
+              <option value="7">7 hrs</option>
+              <option value="8" selected>8 hrs (1 day)</option>
+              <option value="16">16 hrs (2 days)</option>
+              <option value="24">24 hrs (3 days)</option>
             </select>
           </div>
           <div class="form-group">
@@ -1330,7 +1338,7 @@ body {
           <thead>
             <tr>
               <th>Date</th>
-              <th>Days</th>
+              <th>Hours</th>
               <th>Logged by</th>
               <th>Note</th>
               <th id="ato-remove-col" style="display:none"></th>
@@ -1380,7 +1388,7 @@ body {
         </div>
 
         <!-- Incidents table -->
-        <div class="section-label">Incidents (rolling 12 months)</div>
+        <div class="section-label">Incidents (rolling 12 months · starts after 90-day mark)</div>
         <table class="incidents-table">
           <thead>
             <tr>
@@ -1393,7 +1401,7 @@ body {
           </thead>
           <tbody id="modal-inc-tbody"></tbody>
         </table>
-        <div id="modal-inc-empty" class="empty-state" style="display:none">No incidents in the rolling 12-month window.</div>
+        <div id="modal-inc-empty" class="empty-state" style="display:none">No incidents recorded.</div>
 
         <!-- Monthly breakdown -->
         <div class="section-label" style="margin-top:24px">Monthly breakdown</div>
@@ -1556,7 +1564,9 @@ const THRESHOLDS = [
 // ════════════════════════════════════════════
 //  From spreadsheet "Pro Rated by Hire Date" tab:
 //  Jan=10, Feb=9, Mar=8, Apr=7, May=6, Jun=5, Jul=4, Aug=3, Sep=2, Oct=1, Nov=0, Dec=0
-const ATO_BY_MONTH = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0]; // index 0=Jan
+// ATO tracked in HOURS. Pro-rate table: hire month → max hours
+// Jan=80, Feb=72, Mar=64, Apr=56, May=48, Jun=40, Jul=32, Aug=24, Sep=16, Oct=8, Nov=0, Dec=0
+const ATO_BY_MONTH = [80, 72, 64, 56, 48, 40, 32, 24, 16, 8, 0, 0]; // index 0=Jan
 
 function getMaxAto(hireDateStr) {
   if (!hireDateStr) return 0;
@@ -1565,15 +1575,14 @@ function getMaxAto(hireDateStr) {
   return ATO_BY_MONTH[hireMonth] ?? 0;
 }
 
-// If hire year < current year → they get full 10 days for the current year
+// If hire year < current year → they get full 80 hours for the current year
 // If returning employee, use returnDate for ATO proration; keep hireDate as original record
 function getEffectiveMaxAto(emp) {
-  // Use returnDate if present (returning employee), otherwise hireDate
   const dateToUse = emp.returnDate || emp.hireDate;
   if (!dateToUse) return 0;
   const hire = new Date(dateToUse);
   const thisYear = new Date().getFullYear();
-  if (hire.getFullYear() < thisYear) return 10;
+  if (hire.getFullYear() < thisYear) return 80;
   return getMaxAto(dateToUse);
 }
 
@@ -1739,13 +1748,17 @@ async function loadAll() {
     employees = empSnap.docs.map(d => {
       const emp = { id: d.id, ...d.data() };
       emp.atoEntries   = (atoMap[emp.id] || []).sort((a,b) => a.date.localeCompare(b.date));
-      emp.atoUsed      = emp.atoEntries.reduce((s,e) => s + (parseFloat(e.days) || 0), 0);
+      // Support both new 'hours' field and legacy 'days' field (days*8)
+      emp.atoUsed      = emp.atoEntries.reduce((s,e) => {
+        if (e.hours != null) return s + (parseFloat(e.hours) || 0);
+        return s + ((parseFloat(e.days) || 0) * 8);
+      }, 0);
       emp.atoMax       = getEffectiveMaxAto(emp);
       emp.atoRemaining = emp.atoMax - emp.atoUsed;
 
       const allInc = (incMap[emp.id] || []).sort((a,b) => a.date.localeCompare(b.date));
       emp.allIncidents = allInc;
-      emp.incidents    = rollingIncidents(allInc);
+      emp.incidents    = rollingIncidents(allInc, emp);
       emp.rollingPts   = computeRollingPts(emp);
       emp.level        = getLevel(emp.rollingPts);
       return emp;
@@ -1771,16 +1784,27 @@ async function loadAll() {
 // ════════════════════════════════════════════
 //  POINTS HELPERS
 // ════════════════════════════════════════════
-function rollingIncidents(allInc) {
+function rollingIncidents(allInc, emp) {
+  // Rolling 12-month window
   const cutoff = new Date();
   cutoff.setFullYear(cutoff.getFullYear() - 1);
-  return allInc.filter(i => new Date(i.date) >= cutoff);
+
+  // 90-day rule: points don't count until 90 days after hire (or return date)
+  const startDateStr = emp ? (emp.returnDate || emp.hireDate) : null;
+  const ninetyDayMark = startDateStr ? new Date(new Date(startDateStr).getTime() + 90 * 86400000) : null;
+
+  return allInc.filter(i => {
+    const d = new Date(i.date);
+    if (d < cutoff) return false;                            // outside 12-month window
+    if (ninetyDayMark && d < ninetyDayMark && i.code !== 'IMPORT') return false; // before 90 days
+    return true;
+  });
 }
 
 function computeRollingPts(emp) {
   const pts = emp.incidents.reduce((s, i) => s + (parseFloat(i.pts) || 0), 0);
   const reductions = perfectMonthReductions(emp.incidents);
-  return Math.max(-3, pts - reductions); // -3 floor
+  return Math.max(0, pts - reductions); // floor is 0, not negative
 }
 
 function perfectMonthReductions(incidents) {
@@ -1811,8 +1835,8 @@ function fmtPts(pts) {
   return pts % 1 === 0 ? String(pts) : pts.toFixed(1);
 }
 
-function fmtDays(d) {
-  return d % 1 === 0 ? String(d) : d.toFixed(1);
+function fmtHours(h) {
+  return (h % 1 === 0 ? String(h) : parseFloat(h).toFixed(1)) + ' hr' + (parseFloat(h) !== 1 ? 's' : '');
 }
 
 function fmtDate(str) {
@@ -1844,6 +1868,13 @@ function renderStats() {
   document.getElementById('stat-ato-over').textContent = active.filter(e => e.atoRemaining < 0).length;
   document.getElementById('stat-verbal').textContent   = active.filter(e => e.rollingPts >= 4 && e.rollingPts < 7).length;
   document.getElementById('stat-final').textContent    = active.filter(e => e.rollingPts >= 10).length;
+
+  // Populate agency filter dynamically
+  const sel = document.getElementById('filter-agency');
+  const current = sel.value;
+  const agencies = [...new Set(active.map(e => e.agency).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">All agencies</option>' +
+    agencies.map(a => `<option value="${a}"${a === current ? ' selected' : ''}>${a}</option>`).join('');
 }
 
 let tileFilterField = null, tileFilterValue = null;
@@ -1873,13 +1904,15 @@ function clearTileFilter() {
 //  ACTIVE LIST
 // ════════════════════════════════════════════
 function renderActive() {
-  const search    = document.getElementById('search-active').value.toLowerCase();
-  const atoFilter = document.getElementById('filter-ato').value;
-  const ptsFilter = document.getElementById('filter-pts').value;
+  const search       = document.getElementById('search-active').value.toLowerCase();
+  const atoFilter    = document.getElementById('filter-ato').value;
+  const ptsFilter    = document.getElementById('filter-pts').value;
+  const agencyFilter = document.getElementById('filter-agency').value;
 
   let list = employees.filter(e => e.active !== false);
 
-  if (search) list = list.filter(e => e.name.toLowerCase().includes(search));
+  if (search)       list = list.filter(e => e.name.toLowerCase().includes(search));
+  if (agencyFilter) list = list.filter(e => e.agency === agencyFilter);
 
   if (atoFilter === 'ok')   list = list.filter(e => e.atoRemaining > 0);
   if (atoFilter === 'none') list = list.filter(e => e.atoRemaining === 0);
@@ -1907,7 +1940,7 @@ function renderActive() {
       <div class="emp-row-name">${e.name}</div>
       <div class="emp-row-hire" style="color:var(--gray-500)">${hireLabel}</div>
       <div class="emp-row-ato" style="color:${atoColor}">
-        ${fmtDays(e.atoUsed)} / ${e.atoMax} days ATO
+        ${fmtHours(e.atoUsed)} / ${e.atoMax} hrs ATO
       </div>
       <div class="emp-row-pts">${ptsBadge(e.rollingPts)}</div>
     </div>`;
@@ -1980,12 +2013,15 @@ function renderModal(emp) {
     statusPill(emp.active !== false) +
     (emp.returnDate ? ' <span style="font-size:11px;background:#1a3a5c;color:#7ab8f5;border-radius:4px;padding:2px 7px;margin-left:4px;font-weight:500;">↩ Returning</span>' : '');
 
-  // Toggle status button
+  // Edit + Toggle status buttons (admin/edit only)
+  const editBtn   = document.getElementById('modal-edit-emp-btn');
   const toggleBtn = document.getElementById('modal-toggle-status-btn');
   if (currentUser.role === 'admin' || currentUser.role === 'edit') {
+    editBtn.style.display   = '';
     toggleBtn.style.display = '';
     toggleBtn.textContent   = emp.active !== false ? 'Mark Inactive' : 'Mark as Returning';
   } else {
+    editBtn.style.display   = 'none';
     toggleBtn.style.display = 'none';
   }
 
@@ -2002,31 +2038,31 @@ function renderModal(emp) {
 
 /* ATO panel */
 function renderModalAto(emp) {
-  const usedDays = emp.atoUsed;
-  const maxDays  = emp.atoMax;
-  const rem      = emp.atoRemaining;
-  const pct      = maxDays > 0 ? Math.min(100, (usedDays / maxDays) * 100) : (usedDays > 0 ? 100 : 0);
+  const usedHrs = emp.atoUsed;
+  const maxHrs  = emp.atoMax;
+  const rem     = emp.atoRemaining;
+  const pct     = maxHrs > 0 ? Math.min(100, (usedHrs / maxHrs) * 100) : (usedHrs > 0 ? 100 : 0);
 
   document.getElementById('modal-ato-summary').innerHTML = `
     <div class="ato-stat">
       <div class="label">Max Allowed</div>
-      <div class="value">${maxDays}</div>
-      <div class="sub">days (pro-rated)</div>
+      <div class="value">${maxHrs}</div>
+      <div class="sub">hours (pro-rated)</div>
     </div>
     <div class="ato-stat">
       <div class="label">ATO Used</div>
-      <div class="value">${fmtDays(usedDays)}</div>
-      <div class="sub">days taken</div>
+      <div class="value">${fmtHours(usedHrs)}</div>
+      <div class="sub">hours taken</div>
     </div>
     <div class="ato-stat">
       <div class="label">Remaining</div>
-      <div class="value" style="color:${rem < 0 ? 'var(--ceva-red)' : rem === 0 ? 'var(--gray-500)' : 'var(--green)'}">${fmtDays(rem)}</div>
-      <div class="sub">${rem < 0 ? 'over allowance' : rem === 0 ? 'exhausted' : 'days left'}</div>
+      <div class="value" style="color:${rem < 0 ? 'var(--ceva-red)' : rem === 0 ? 'var(--gray-500)' : 'var(--green)'}">${fmtHours(Math.abs(rem))}</div>
+      <div class="sub">${rem < 0 ? 'over allowance' : rem === 0 ? 'exhausted' : 'hours left'}</div>
     </div>
     <div class="ato-stat">
       <div class="label">Year</div>
       <div class="value">${new Date().getFullYear()}</div>
-      <div class="sub">current year</div>
+      <div class="sub">resets Jan 1</div>
     </div>`;
 
   // Balance bar
@@ -2034,7 +2070,7 @@ function renderModalAto(emp) {
   fill.style.width = pct + '%';
   fill.className   = 'ato-bar-fill' + (pct >= 100 ? ' over' : pct >= 80 ? ' danger' : pct >= 60 ? ' warn' : '');
   document.getElementById('modal-ato-bar-label-right').textContent =
-    `${fmtDays(usedDays)} / ${maxDays} days`;
+    `${fmtHours(usedHrs)} / ${maxHrs} hrs`;
 
   // Set today as default date
   document.getElementById('ato-date-input').value = new Date().toISOString().slice(0,10);
@@ -2049,14 +2085,16 @@ function renderModalAto(emp) {
     emptyEl.style.display = 'block';
   } else {
     emptyEl.style.display = 'none';
-    tbody.innerHTML = emp.atoEntries.map(entry => `
-      <tr>
+    tbody.innerHTML = emp.atoEntries.map(entry => {
+      const hrs = entry.hours != null ? parseFloat(entry.hours) : (parseFloat(entry.days) || 0) * 8;
+      return `<tr>
         <td>${fmtDate(entry.date)}</td>
-        <td>${fmtDays(parseFloat(entry.days))} day${parseFloat(entry.days) !== 1 ? 's' : ''}</td>
+        <td>${fmtHours(hrs)}</td>
         <td style="color:var(--gray-500)">${entry.loggedBy || '—'}</td>
         <td style="color:var(--gray-500)">${entry.note || '—'}</td>
         ${canEdit ? `<td><button class="btn-remove-ato" onclick="removeAto('${entry.id}','${emp.id}')">Remove</button></td>` : ''}
-      </tr>`).join('');
+      </tr>`;
+    }).join('');
   }
 }
 
@@ -2080,8 +2118,21 @@ function renderModalPts(emp) {
     </div>
     <div class="pts-detail-stat">
       <div class="label">Floor</div>
-      <div class="value" style="color:var(--green)">−3</div>
+      <div class="value" style="color:var(--green)">0</div>
     </div>`;
+
+  // 90-day probation notice
+  const startDateStr = emp.returnDate || emp.hireDate;
+  if (startDateStr) {
+    const ninetyDay = new Date(new Date(startDateStr).getTime() + 90 * 86400000);
+    const today = new Date();
+    if (today < ninetyDay) {
+      document.getElementById('modal-pts-stats').innerHTML +=
+        `<div style="grid-column:1/-1;background:var(--yellow-bg);color:var(--yellow);border-radius:6px;padding:8px 12px;font-size:12px;font-weight:500;margin-top:4px;">
+          ⏳ Within 90-day period — points not counted until ${ninetyDay.toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'})}
+        </div>`;
+    }
+  }
 
   // Discipline banner
   const level  = emp.level;
@@ -2170,25 +2221,25 @@ function switchModalTab(tab) {
 //  ADD ATO
 // ════════════════════════════════════════════
 async function addAtoEntry() {
-  const emp  = selectedEmp;
+  const emp   = selectedEmp;
   if (!emp) return;
-  const date = document.getElementById('ato-date-input').value;
-  const days = parseFloat(document.getElementById('ato-days-input').value);
-  const note = document.getElementById('ato-note-input').value.trim();
+  const date  = document.getElementById('ato-date-input').value;
+  const hours = parseFloat(document.getElementById('ato-hours-input').value);
+  const note  = document.getElementById('ato-note-input').value.trim();
 
   if (!date) { alert('Please select a date.'); return; }
 
   showLoading(true, 'Saving ATO entry…');
   try {
     const ref = await db.collection(COL_ATO).add({
-      empId: emp.id, date, days, note,
+      empId: emp.id, date, hours, note,
       loggedBy: currentUser.name,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     });
 
     // Push to undo stack
     pushUndo({ type: 'remove-ato', atoId: ref.id, empId: emp.id,
-               msg: `Logged ${fmtDays(days)} ATO day${days !== 1 ? 's' : ''} for ${emp.name}` });
+               msg: `Logged ${fmtHours(hours)} ATO for ${emp.name}` });
 
     document.getElementById('ato-note-input').value = '';
     await loadAll();
@@ -2257,15 +2308,31 @@ async function removeIncident(incId, empId) {
 // ════════════════════════════════════════════
 //  ADD EMPLOYEE
 // ════════════════════════════════════════════
+let editingEmpId = null;
+
 function openAddEmployee() {
-  document.getElementById('new-emp-name').value  = '';
-  document.getElementById('new-emp-hire').value  = new Date().toISOString().slice(0,10);
+  editingEmpId = null;
+  document.getElementById('add-emp-title').textContent = 'Add Employee';
+  document.getElementById('new-emp-name').value   = '';
+  document.getElementById('new-emp-hire').value   = new Date().toISOString().slice(0,10);
   document.getElementById('new-emp-agency').value = '';
+  document.getElementById('add-emp-modal').classList.add('open');
+}
+
+function openEditEmployee() {
+  const emp = selectedEmp;
+  if (!emp) return;
+  editingEmpId = emp.id;
+  document.getElementById('add-emp-title').textContent = 'Edit Employee';
+  document.getElementById('new-emp-name').value   = emp.name || '';
+  document.getElementById('new-emp-hire').value   = emp.hireDate || '';
+  document.getElementById('new-emp-agency').value = emp.agency || '';
   document.getElementById('add-emp-modal').classList.add('open');
 }
 
 function closeAddEmployee() {
   document.getElementById('add-emp-modal').classList.remove('open');
+  editingEmpId = null;
 }
 
 async function saveNewEmployee() {
@@ -2275,14 +2342,22 @@ async function saveNewEmployee() {
 
   if (!name || !hire) { alert('Name and hire date are required.'); return; }
 
-  showLoading(true, 'Adding employee…');
+  showLoading(true, editingEmpId ? 'Saving changes…' : 'Adding employee…');
   try {
-    const ref = await db.collection(COL_EMPLOYEES).add({
-      name, hireDate: hire, agency, active: true,
-      createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
+    if (editingEmpId) {
+      await db.collection(COL_EMPLOYEES).doc(editingEmpId).update({ name, hireDate: hire, agency });
+    } else {
+      await db.collection(COL_EMPLOYEES).add({
+        name, hireDate: hire, agency, active: true,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
     closeAddEmployee();
     await loadAll();
+    if (editingEmpId && selectedEmp) {
+      selectedEmp = employees.find(e => e.id === editingEmpId) || null;
+      if (selectedEmp) renderModal(selectedEmp);
+    }
   } catch(e) { hideLoading(); alert('Error: ' + e.message); }
 }
 
