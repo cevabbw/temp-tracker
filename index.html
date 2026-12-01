@@ -2416,8 +2416,9 @@ async function confirmInactive() {
   if (!reason) { alert('Please select a reason.'); return; }
   const finalReason = reason === 'Other' ? (other || 'Other') : reason;
 
+  const empId = pendingInactiveEmpId;
   closeInactiveModal();
-  await setActiveStatus(pendingInactiveEmpId, false, finalReason, notes);
+  await setActiveStatus(empId, false, finalReason, notes);
 }
 
 async function setActiveStatus(empId, active, reason, notes, returnDate) {
