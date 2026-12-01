@@ -1802,18 +1802,29 @@ function rollingIncidents(allInc, emp) {
 }
 
 function computeRollingPts(emp) {
+  // Perfect month credits only reduce points already earned — they don't bank.
+  // A perfect month while at 0 is ignored; it cannot offset future incidents.
+  // Apply reductions one point at a time, flooring at 0 each time.
   const pts = emp.incidents.reduce((s, i) => s + (parseFloat(i.pts) || 0), 0);
-  const reductions = perfectMonthReductions(emp.incidents);
-  return Math.max(0, pts - reductions); // floor is 0, not negative
+  const reductions = perfectMonthReductions(emp.incidents, emp);
+  // Each reduction can only bring pts down to 0, never below.
+  // So effective reductions = min(reductions, pts) — can't use more credits than pts earned.
+  const effectiveReductions = Math.min(reductions, Math.max(0, pts));
+  return Math.max(0, pts - effectiveReductions);
 }
 
-function perfectMonthReductions(incidents) {
+function perfectMonthReductions(incidents, emp) {
   const today = new Date();
+  const startDateStr = emp ? (emp.returnDate || emp.hireDate) : null;
+  const startDate    = startDateStr ? new Date(startDateStr) : null;
+  const ninetyDay    = startDate ? new Date(startDate.getTime() + 90 * 86400000) : null;
   let reductions = 0;
   for (let m = 1; m <= 12; m++) {
     const checkMonth = new Date(today.getFullYear(), today.getMonth() - m, 1);
     const monthEnd   = new Date(checkMonth.getFullYear(), checkMonth.getMonth() + 1, 0);
-    if (monthEnd > today) continue;
+    if (monthEnd > today) continue;                        // month not yet complete
+    if (startDate && checkMonth < startDate) continue;     // employee wasn't hired yet
+    if (ninetyDay && monthEnd < ninetyDay) continue;       // still in 90-day probation
     const hadIncident = incidents.some(i => {
       const d = new Date(i.date);
       return d.getFullYear() === checkMonth.getFullYear() && d.getMonth() === checkMonth.getMonth();
@@ -2101,7 +2112,7 @@ function renderModalAto(emp) {
 /* Points panel */
 function renderModalPts(emp) {
   const pts = emp.rollingPts;
-  const perfect = perfectMonthReductions(emp.incidents);
+  const perfect = perfectMonthReductions(emp.incidents, emp);
 
   document.getElementById('modal-pts-stats').innerHTML = `
     <div class="pts-detail-stat">
