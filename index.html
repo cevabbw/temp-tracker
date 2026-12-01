@@ -1431,6 +1431,28 @@ body {
   </div>
 </div>
 
+<!-- RETURNING EMPLOYEE MODAL -->
+<div class="modal-overlay" id="return-modal">
+  <div class="inactive-reason-box">
+    <div class="inactive-reason-header">
+      <h3>↩ Mark as Returning Employee</h3>
+    </div>
+    <div class="inactive-reason-body">
+      <p style="font-size:13px;color:var(--gray-700);margin-bottom:16px;">
+        The original hire date will be kept for records. ATO will be pro-rated based on the return date. Points history is preserved.
+      </p>
+      <div class="form-group">
+        <label>Return Date *</label>
+        <input type="date" id="return-date-input">
+      </div>
+    </div>
+    <div class="inactive-reason-footer">
+      <button class="btn-secondary" onclick="closeReturnModal()">Cancel</button>
+      <button class="btn-primary" style="width:auto;margin-top:0" onclick="confirmReturn()">Confirm Return</button>
+    </div>
+  </div>
+</div>
+
 <!-- INACTIVE REASON MODAL -->
 <div class="modal-overlay" id="inactive-reason-modal">
   <div class="inactive-reason-box">
@@ -1544,12 +1566,15 @@ function getMaxAto(hireDateStr) {
 }
 
 // If hire year < current year → they get full 10 days for the current year
+// If returning employee, use returnDate for ATO proration; keep hireDate as original record
 function getEffectiveMaxAto(emp) {
-  if (!emp.hireDate) return 0;
-  const hire = new Date(emp.hireDate);
+  // Use returnDate if present (returning employee), otherwise hireDate
+  const dateToUse = emp.returnDate || emp.hireDate;
+  if (!dateToUse) return 0;
+  const hire = new Date(dateToUse);
   const thisYear = new Date().getFullYear();
   if (hire.getFullYear() < thisYear) return 10;
-  return getMaxAto(emp.hireDate);
+  return getMaxAto(dateToUse);
 }
 
 // ════════════════════════════════════════════
@@ -1875,9 +1900,12 @@ function renderActive() {
 
   container.innerHTML = list.map(e => {
     const atoColor = e.atoRemaining < 0 ? 'var(--ceva-red)' : e.atoRemaining === 0 ? 'var(--gray-500)' : 'var(--green)';
+    const hireLabel = e.returnDate
+      ? `Returned ${fmtDate(e.returnDate)} <span style="font-size:11px;background:#1a3a5c;color:#7ab8f5;border-radius:3px;padding:1px 5px;margin-left:4px;">↩</span>`
+      : `Hired ${fmtDate(e.hireDate)}`;
     return `<div class="emp-row" onclick="openEmpModal('${e.id}')">
       <div class="emp-row-name">${e.name}</div>
-      <div class="emp-row-hire" style="color:var(--gray-500)">Hired ${fmtDate(e.hireDate)}</div>
+      <div class="emp-row-hire" style="color:var(--gray-500)">${hireLabel}</div>
       <div class="emp-row-ato" style="color:${atoColor}">
         ${fmtDays(e.atoUsed)} / ${e.atoMax} days ATO
       </div>
@@ -1940,15 +1968,23 @@ function closeEmpModal() {
 
 function renderModal(emp) {
   document.getElementById('modal-name').textContent = emp.name;
-  document.getElementById('modal-meta').textContent =
-    `Hired ${fmtDate(emp.hireDate)}${emp.agency ? ' · ' + emp.agency : ''}`;
-  document.getElementById('modal-status-badge').innerHTML = statusPill(emp.active !== false);
+  let metaStr = '';
+  if (emp.returnDate) {
+    metaStr = `Original Hire: ${fmtDate(emp.hireDate)} · Returned: ${fmtDate(emp.returnDate)}`;
+  } else {
+    metaStr = `Hired ${fmtDate(emp.hireDate)}`;
+  }
+  if (emp.agency) metaStr += ' · ' + emp.agency;
+  document.getElementById('modal-meta').textContent = metaStr;
+  document.getElementById('modal-status-badge').innerHTML =
+    statusPill(emp.active !== false) +
+    (emp.returnDate ? ' <span style="font-size:11px;background:#1a3a5c;color:#7ab8f5;border-radius:4px;padding:2px 7px;margin-left:4px;font-weight:500;">↩ Returning</span>' : '');
 
   // Toggle status button
   const toggleBtn = document.getElementById('modal-toggle-status-btn');
   if (currentUser.role === 'admin' || currentUser.role === 'edit') {
     toggleBtn.style.display = '';
-    toggleBtn.textContent   = emp.active !== false ? 'Mark Inactive' : 'Reactivate';
+    toggleBtn.textContent   = emp.active !== false ? 'Mark Inactive' : 'Mark as Returning';
   } else {
     toggleBtn.style.display = 'none';
   }
@@ -2268,15 +2304,28 @@ function toggleEmpStatus() {
     document.getElementById('inactive-notes').value = '';
     document.getElementById('inactive-reason-modal').classList.add('open');
   } else {
-    // Reactivating
-    if (!confirm(`Reactivate ${emp.name}?`)) return;
-    setActiveStatus(emp.id, true, null, null);
+    // Reactivating as returning employee — open return modal
+    pendingInactiveEmpId = emp.id;
+    document.getElementById('return-date-input').value = new Date().toISOString().slice(0,10);
+    document.getElementById('return-modal').classList.add('open');
   }
 }
 
 document.getElementById('inactive-reason-select').addEventListener('change', function() {
   document.getElementById('inactive-other-wrap').style.display = this.value === 'Other' ? '' : 'none';
 });
+
+function closeReturnModal() {
+  document.getElementById('return-modal').classList.remove('open');
+  pendingInactiveEmpId = null;
+}
+
+async function confirmReturn() {
+  const returnDate = document.getElementById('return-date-input').value;
+  if (!returnDate) { alert('Please select a return date.'); return; }
+  closeReturnModal();
+  await setActiveStatus(pendingInactiveEmpId, true, null, null, returnDate);
+}
 
 function closeInactiveModal() {
   document.getElementById('inactive-reason-modal').classList.remove('open');
@@ -2295,7 +2344,7 @@ async function confirmInactive() {
   await setActiveStatus(pendingInactiveEmpId, false, finalReason, notes);
 }
 
-async function setActiveStatus(empId, active, reason, notes) {
+async function setActiveStatus(empId, active, reason, notes, returnDate) {
   showLoading(true, 'Updating…');
   try {
     const update = { active };
@@ -2307,6 +2356,18 @@ async function setActiveStatus(empId, active, reason, notes) {
       update.inactiveReason = null;
       update.inactiveNotes  = null;
       update.inactiveAt     = null;
+      if (returnDate) {
+        update.returnDate = returnDate;
+        // Reset ATO and points for new stint
+        const [atoSnap, incSnap] = await Promise.all([
+          db.collection(COL_ATO).where('empId','==',empId).get(),
+          db.collection(COL_INCIDENTS).where('empId','==',empId).get()
+        ]);
+        const batch = db.batch();
+        atoSnap.forEach(d => batch.delete(d.ref));
+        incSnap.forEach(d => batch.delete(d.ref));
+        await batch.commit();
+      }
     }
     await db.collection(COL_EMPLOYEES).doc(empId).update(update);
 
