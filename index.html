@@ -924,6 +924,19 @@ body {
 .users-table td { padding: 10px 12px; border-bottom: 1px solid var(--gray-100); vertical-align: middle; }
 .users-table tr:last-child td { border-bottom: none; }
 
+/* ── POLICY TAB ── */
+.policy-page { padding: 24px; max-width: 960px; margin: 0 auto; }
+.policy-title { font-size: 20px; font-weight: 700; color: var(--navy); margin: 0 0 4px; }
+.policy-subtitle { font-size: 13px; color: var(--gray-500); margin: 0 0 24px; }
+.policy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 16px; }
+.policy-card { background: white; border: 1px solid var(--gray-200); border-radius: 8px; overflow: hidden; }
+.policy-card-header { background: var(--navy); color: white; font-weight: 600; font-size: 13px; padding: 10px 16px; letter-spacing: 0.3px; }
+.policy-card-body { padding: 12px 16px; }
+.policy-rule { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--gray-100); font-size: 13px; line-height: 1.5; }
+.policy-rule:last-child { border-bottom: none; padding-bottom: 0; }
+.policy-rule-label { flex: 0 0 140px; font-weight: 600; color: var(--navy); font-size: 12px; padding-top: 1px; }
+.policy-rule-val { color: var(--gray-700); }
+
 .role-pill {
   display: inline-block;
   padding: 2px 8px;
@@ -1162,6 +1175,7 @@ body {
         <button class="tab-btn" id="users-tab-btn" onclick="switchMainTab('users')" style="display:none">
           Users <span class="badge" id="pending-badge" style="display:none">0</span>
         </button>
+        <button class="tab-btn" onclick="switchMainTab('policy')">📋 Policy</button>
       </div>
     </div>
     <div class="topbar-right">
@@ -1263,6 +1277,121 @@ body {
         <tbody id="users-tbody"></tbody>
       </table>
     </div>
+
+    <!-- ── POLICY TAB ── -->
+    <div class="tab-panel" id="panel-policy">
+      <div class="policy-page">
+        <h2 class="policy-title">📋 Temp Employee Policy Reference</h2>
+        <p class="policy-subtitle">Last updated December 2026 &mdash; BBW · CEVA Logistics</p>
+
+        <div class="policy-grid">
+
+          <!-- ATO -->
+          <div class="policy-card">
+            <div class="policy-card-header">🕐 ATO (Authorized Time Off)</div>
+            <div class="policy-card-body">
+              <div class="policy-rule">
+                <span class="policy-rule-label">Accrual</span>
+                <span class="policy-rule-val">Pro-rated based on hire date. Hours are accrued over the course of the year.</span>
+              </div>
+              <div class="policy-rule">
+                <span class="policy-rule-label">Year</span>
+                <span class="policy-rule-val">January 1 – December 31</span>
+              </div>
+              <div class="policy-rule">
+                <span class="policy-rule-label">Usage</span>
+                <span class="policy-rule-val">ATO hours are logged individually by date of absence.</span>
+              </div>
+              <div class="policy-rule">
+                <span class="policy-rule-label">Balance</span>
+                <span class="policy-rule-val">Available balance cannot go below 0 hrs.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- POINTS -->
+          <div class="policy-card">
+            <div class="policy-card-header">⚡ Attendance Points</div>
+            <div class="policy-card-body">
+              <div class="policy-rule">
+                <span class="policy-rule-label">Rolling Window</span>
+                <span class="policy-rule-val">Points are tracked on a 12-month rolling basis. Incidents older than 12 months fall off automatically.</span>
+              </div>
+              <div class="policy-rule">
+                <span class="policy-rule-label">Floor</span>
+                <span class="policy-rule-val">Points cannot go below 0. Credits that would push below 0 are discarded — they do not carry forward.</span>
+              </div>
+              <div class="policy-rule">
+                <span class="policy-rule-label">Applies From</span>
+                <span class="policy-rule-val">Points are counted from day 1 of employment. There is no waiting period for points to begin accumulating.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- PERFECT ATTENDANCE -->
+          <div class="policy-card">
+            <div class="policy-card-header">⭐ Perfect Attendance Credit</div>
+            <div class="policy-card-body">
+              <div class="policy-rule">
+                <span class="policy-rule-label">Credit</span>
+                <span class="policy-rule-val">-1 point for each calendar month with zero attendance incidents.</span>
+              </div>
+              <div class="policy-rule">
+                <span class="policy-rule-label">Program Start</span>
+                <span class="policy-rule-val">January 1, 2026 — perfect month credits are tracked starting this date.</span>
+              </div>
+              <div class="policy-rule">
+                <span class="policy-rule-label">90-Day Rule</span>
+                <span class="policy-rule-val">New employees must complete 90 days before perfect month rolloff credits begin. Points still accumulate from day 1 — only the rolloff credit is delayed.</span>
+              </div>
+              <div class="policy-rule">
+                <span class="policy-rule-label">Cap</span>
+                <span class="policy-rule-val">Credits cannot reduce points below 0. If an employee is already at 0, a perfect month is ignored — it does not bank for future use.</span>
+              </div>
+              <div class="policy-rule">
+                <span class="policy-rule-label">Example</span>
+                <span class="policy-rule-val">Employee is at 0 pts → has a perfect month → still at 0. Next month they get 1 point → balance is 1 (the previous perfect month does not offset it).</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- NEW EMPLOYEES -->
+          <div class="policy-card">
+            <div class="policy-card-header">🆕 New Employee Rules</div>
+            <div class="policy-card-body">
+              <div class="policy-rule">
+                <span class="policy-rule-label">Points</span>
+                <span class="policy-rule-val">Begin accumulating from day 1 of hire.</span>
+              </div>
+              <div class="policy-rule">
+                <span class="policy-rule-label">Perfect Month Rolloff</span>
+                <span class="policy-rule-val">Does not start until after 90 days of employment. Months before the 90-day mark are excluded from rolloff credit calculations.</span>
+              </div>
+              <div class="policy-rule">
+                <span class="policy-rule-label">ATO</span>
+                <span class="policy-rule-val">Pro-rated based on hire date — employees hired mid-year receive a partial allotment for the remainder of the calendar year.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- RETURNING EMPLOYEES -->
+          <div class="policy-card">
+            <div class="policy-card-header">↩ Returning Employees</div>
+            <div class="policy-card-body">
+              <div class="policy-rule">
+                <span class="policy-rule-label">Return Date</span>
+                <span class="policy-rule-val">When a previously inactive employee returns, a new return date is recorded. The 90-day clock restarts from the return date for rolloff credit purposes.</span>
+              </div>
+              <div class="policy-rule">
+                <span class="policy-rule-label">Points History</span>
+                <span class="policy-rule-val">Prior point history remains on record. The 12-month rolling window still applies — only incidents within the last 12 months count.</span>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /policy-grid -->
+      </div><!-- /policy-page -->
+    </div><!-- /panel-policy -->
 
   </div><!-- /main-container -->
 </div><!-- /app -->
@@ -1433,6 +1562,7 @@ body {
       </div>
     </div>
     <div class="add-emp-footer">
+      <button id="delete-emp-btn" class="btn-danger" style="width:auto;margin-top:0;display:none;margin-right:auto" onclick="deleteEmployee()">🗑 Delete Employee</button>
       <button class="btn-secondary" onclick="closeAddEmployee()">Cancel</button>
       <button class="btn-primary" style="width:auto;margin-top:0" onclick="saveNewEmployee()">Save Employee</button>
     </div>
@@ -2317,6 +2447,7 @@ function openAddEmployee() {
   document.getElementById('new-emp-name').value   = '';
   document.getElementById('new-emp-hire').value   = new Date().toISOString().slice(0,10);
   document.getElementById('new-emp-agency').value = '';
+  document.getElementById('delete-emp-btn').style.display = 'none';
   document.getElementById('add-emp-modal').classList.add('open');
 }
 
@@ -2328,12 +2459,42 @@ function openEditEmployee() {
   document.getElementById('new-emp-name').value   = emp.name || '';
   document.getElementById('new-emp-hire').value   = emp.hireDate || '';
   document.getElementById('new-emp-agency').value = emp.agency || '';
+  document.getElementById('delete-emp-btn').style.display = '';
   document.getElementById('add-emp-modal').classList.add('open');
 }
 
 function closeAddEmployee() {
   document.getElementById('add-emp-modal').classList.remove('open');
   editingEmpId = null;
+}
+
+async function deleteEmployee() {
+  if (!editingEmpId) return;
+  const empName = document.getElementById('new-emp-name').value.trim() || 'this employee';
+  if (!confirm(`Delete ${empName}? This will permanently remove their record and all ATO/incident history. This cannot be undone.`)) return;
+  const empId = editingEmpId;
+  closeAddEmployee();
+  showLoading(true, 'Deleting employee…');
+  try {
+    // Delete all ATO entries for this employee
+    const atoSnap = await db.collection(COL_ATO).where('empId','==',empId).get();
+    if (!atoSnap.empty) {
+      const batch = db.batch();
+      atoSnap.docs.forEach(d => batch.delete(d.ref));
+      await batch.commit();
+    }
+    // Delete all incidents for this employee
+    const incSnap = await db.collection(COL_INCIDENTS).where('empId','==',empId).get();
+    if (!incSnap.empty) {
+      const batch = db.batch();
+      incSnap.docs.forEach(d => batch.delete(d.ref));
+      await batch.commit();
+    }
+    // Delete the employee record
+    await db.collection(COL_EMPLOYEES).doc(empId).delete();
+    selectedEmp = null;
+    await loadAll();
+  } catch(e) { hideLoading(); alert('Error deleting employee: ' + e.message); }
 }
 
 async function saveNewEmployee() {
