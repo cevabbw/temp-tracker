@@ -1292,18 +1292,23 @@ body {
             <div class="policy-card-body">
               <div class="policy-rule">
                 <span class="policy-rule-label">Accrual</span>
-                <span class="policy-rule-val">Pro-rated based on hire date. Hours are accrued over the course of the year.</span>
+                <span class="policy-rule-val">Pro-rated based on hire month for the calendar year (January 1 – December 31).</span>
               </div>
               <div class="policy-rule">
-                <span class="policy-rule-label">Year</span>
-                <span class="policy-rule-val">January 1 – December 31</span>
+                <span class="policy-rule-label">Pro-Rate Schedule</span>
+                <span class="policy-rule-val">
+                  Jan hire → 80 hrs &nbsp;|&nbsp; Feb → 72 hrs &nbsp;|&nbsp; Mar → 64 hrs<br>
+                  Apr → 56 hrs &nbsp;|&nbsp; May → 48 hrs &nbsp;|&nbsp; Jun → 40 hrs<br>
+                  Jul → 32 hrs &nbsp;|&nbsp; Aug → 24 hrs &nbsp;|&nbsp; Sep → 16 hrs<br>
+                  Oct → 8 hrs &nbsp;|&nbsp; Nov → 0 hrs &nbsp;|&nbsp; Dec → 0 hrs
+                </span>
               </div>
               <div class="policy-rule">
                 <span class="policy-rule-label">Usage</span>
                 <span class="policy-rule-val">ATO hours are logged individually by date of absence.</span>
               </div>
               <div class="policy-rule">
-                <span class="policy-rule-label">Balance</span>
+                <span class="policy-rule-label">Balance Minimum</span>
                 <span class="policy-rule-val">Available balance cannot go below 0 hrs.</span>
               </div>
             </div>
@@ -1318,7 +1323,7 @@ body {
                 <span class="policy-rule-val">Points are tracked on a 12-month rolling basis. Incidents older than 12 months fall off automatically.</span>
               </div>
               <div class="policy-rule">
-                <span class="policy-rule-label">Floor</span>
+                <span class="policy-rule-label">Point Minimum</span>
                 <span class="policy-rule-val">Points cannot go below 0. Credits that would push below 0 are discarded — they do not carry forward.</span>
               </div>
               <div class="policy-rule">
@@ -1383,8 +1388,8 @@ body {
                 <span class="policy-rule-val">When a previously inactive employee returns, a new return date is recorded. The 90-day clock restarts from the return date for rolloff credit purposes.</span>
               </div>
               <div class="policy-rule">
-                <span class="policy-rule-label">Points History</span>
-                <span class="policy-rule-val">Prior point history remains on record. The 12-month rolling window still applies — only incidents within the last 12 months count.</span>
+                <span class="policy-rule-label">Points on Return</span>
+                <span class="policy-rule-val">Points reset to 0 when an employee returns. The 12-month rolling window restarts from the new return date. Prior point history is kept on record for reference only — it does not count toward the current balance.</span>
               </div>
             </div>
           </div>
