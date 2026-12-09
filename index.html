@@ -1128,7 +1128,24 @@ body {
       </div>
       <button class="btn-primary" onclick="doLogin()">Sign in</button>
       <div class="login-error" id="login-error">Incorrect email or password.</div>
-      <div class="login-link" onclick="showPanel('req')">Don't have an account? Request access →</div>
+      <div style="display:flex;justify-content:space-between;margin-top:12px">
+        <span class="login-link" onclick="showPanel('reset')" style="font-size:13px">Forgot password?</span>
+        <span class="login-link" onclick="showPanel('req')" style="font-size:13px">Request access →</span>
+      </div>
+    </div>
+
+    <!-- Forgot Password panel -->
+    <div id="reset-panel" style="display:none">
+      <h2>Reset Password</h2>
+      <p class="subtitle">Enter your email and we'll send a reset link.</p>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="reset-email" placeholder="your@email.com" autocomplete="email">
+      </div>
+      <button class="btn-primary" onclick="doResetPassword()">Send Reset Email</button>
+      <div class="login-error" id="reset-error" style="display:none"></div>
+      <div class="login-success" id="reset-success" style="display:none;color:var(--green);font-size:13px;margin-top:10px;text-align:center"></div>
+      <div class="login-link" onclick="showPanel('sign')" style="margin-top:16px">← Back to sign in</div>
     </div>
 
     <!-- Request Account panel -->
@@ -1725,6 +1742,7 @@ function getEffectiveMaxAto(emp) {
 //  STATE
 // ════════════════════════════════════════════
 let currentUser = null;    // { uid, email, name, role }
+let isRegistering = false; // true while a new account request is being saved (auth listener must not sign them out)
 let employees   = [];      // all from Firestore
 let atoMap      = {};      // empId → [entries]
 let incMap      = {};      // empId → [incidents]
@@ -1742,6 +1760,7 @@ let undoTimer   = null;
 //  AUTH
 // ════════════════════════════════════════════
 auth.onAuthStateChanged(async user => {
+  if (isRegistering) return; // sign-up in progress; doRequestAccount handles its own flow
   if (user) {
     // Look up role from timeoff_users
     const doc = await db.collection(COL_USERS).doc(user.uid).get();
@@ -1787,8 +1806,33 @@ function hideLoginScreen() {
 }
 
 function showPanel(p) {
-  document.getElementById('sign-panel').style.display = p === 'sign' ? 'block' : 'none';
-  document.getElementById('req-panel').style.display  = p === 'req'  ? 'block' : 'none';
+  document.getElementById('sign-panel').style.display  = p === 'sign'  ? 'block' : 'none';
+  document.getElementById('req-panel').style.display   = p === 'req'   ? 'block' : 'none';
+  document.getElementById('reset-panel').style.display = p === 'reset' ? 'block' : 'none';
+  if (p === 'reset') {
+    document.getElementById('reset-error').style.display = 'none';
+    document.getElementById('reset-success').style.display = 'none';
+    document.getElementById('reset-email').value = document.getElementById('login-email').value || '';
+  }
+}
+
+async function doResetPassword() {
+  const email = document.getElementById('reset-email').value.trim();
+  if (!email) { showErr('reset-error', 'Please enter your email.'); return; }
+  showLoading(true, 'Sending reset email…');
+  try {
+    await auth.sendPasswordResetEmail(email);
+    hideLoading();
+    document.getElementById('reset-error').style.display = 'none';
+    const s = document.getElementById('reset-success');
+    s.textContent = `Reset link sent to ${email}. Check your inbox (and spam folder).`;
+    s.style.display = 'block';
+  } catch(e) {
+    hideLoading();
+    showErr('reset-error', e.code === 'auth/user-not-found'
+      ? 'No account found with that email.'
+      : 'Error sending reset email. Try again.');
+  }
 }
 
 async function doLogin() {
@@ -1826,19 +1870,34 @@ async function doRequestAccount() {
   if (pass.length < 8)          { showErr('req-error', 'Password must be at least 8 characters.'); return; }
 
   showLoading(true, 'Submitting request…');
+  isRegistering = true;
+  let cred = null;
   try {
-    const cred = await auth.createUserWithEmailAndPassword(email, pass);
+    cred = await auth.createUserWithEmailAndPassword(email, pass);
+  } catch(e) {
+    isRegistering = false;
+    hideLoading();
+    showErr('req-error', e.message || 'Error creating account.');
+    return;
+  }
+  try {
     await db.collection(COL_USERS).doc(cred.user.uid).set({
       name, email, role: 'pending', requestedRole: role,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     });
     await auth.signOut();
+    isRegistering = false;
     hideLoading();
     showPanel('sign');
     alert('Request submitted! An admin will review and approve your account.');
   } catch(e) {
+    // Auth account was created but Firestore write failed — delete the orphaned auth account
+    console.error('Firestore write failed:', e);
+    try { await cred.user.delete(); } catch(_) {}
+    await auth.signOut();
+    isRegistering = false;
     hideLoading();
-    showErr('req-error', e.message || 'Error creating account.');
+    showErr('req-error', 'Account setup failed: ' + (e.message || 'Could not save your request. Please try again.'));
   }
 }
 
